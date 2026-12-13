@@ -53,12 +53,12 @@ def get_graph(drone_id: str) -> dict:
         "graph_data": graph_data
     }
     
-def get_active_count() -> int:
+def get_active_count() -> UsageResponse:
     # 여기서 실제로 활성화된 드론의 수를 가져오는 로직을 구현해야 합니다.
     # 예를 들어, 데이터베이스에서 활성화된 드론의 수를 조회하거나, 외부 API를 호출할 수 있습니다.
     # 현재는 테스트용으로 하드코딩된 데이터를 반환합니다.
     
-    # Drone db에서 is_active가 True/False인 드론의 수를 각각 active_count/idle_count로 가져와서 반환해야 합니다.
+    # Drone db에서 status가 "운용 중"/"대기 중"인 드론의 수를 각각 active_count/idle_count로 가져와서 반환해야 합니다.
     active_count = 5  # 테스트용으로 하드코딩된 활성화된 드론의 수
     idle_count = 3   # 테스트용으로 하드코딩된 비활성화된 드론의 수
     

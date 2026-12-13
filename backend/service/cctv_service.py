@@ -1,7 +1,7 @@
 from fastapi import HTTPException # ?
 
 from schema.drone_schemas import Drone
-from schema.cctv_schemas import CCTVResponse, PreivewResponse
+from schema.cctv_schemas import CCTVResponse, DetailsResponse
 
 
 
@@ -46,11 +46,11 @@ DRONES = {
 def get_drones():
     return list(DRONES.values())
 
-def get_drone(cctv_id: str):
-    return DRONES.get(cctv_id)
+def get_drone(drone_id: str):
+    return DRONES.get(drone_id)
 
-def get_preview(cctv_id: str):
-    drone = get_drone(cctv_id)
+def get_details(drone_id: str):
+    drone = get_drone(drone_id)
     if not drone:
         raise HTTPException(status_code=404, detail="Drone not found")
-    return PreivewResponse(video_url=drone.video_url)
+    return DetailsResponse(video_url=drone.video_url)

@@ -1,13 +1,13 @@
 from fastapi import APIRouter
 
-from schema.cctv_schemas import CCTVResponse, PreivewResponse
+from schema.cctv_schemas import CCTVResponse, DetailsResponse
 
 from service import cctv_service
 
 router = APIRouter(prefix="/api/drones", tags=["cctv"])
 
 # 드론 화면 조회
-@router.get("", operation_id="API-10", summary="CCTV 화면 목록", response_model=CCTVResponse,
+@router.get("", operation_id="API-10", summary="CCTV 화면 목록", response_model=list[CCTVResponse],
             openapi_extra={"cctv_ids": ["user_cctv_01", "user_move_01"]})
 def get_drones():
     """
@@ -16,24 +16,24 @@ def get_drones():
     return cctv_service.get_drones()
 
 # 드론 선택
-@router.get("/{cctv_id}", operation_id="API-11", summary="선택 기체 조회", response_model=CCTVResponse,
+@router.get("/{drone_id}", operation_id="API-11", summary="선택 기체 조회", response_model=CCTVResponse,
             responses={404: {"description": "Drone not found"}},
             openapi_extra={"cctv_ids": ["user_cctv_02"]})
-def get_drone(cctv_id: str):
+def get_drone(drone_id: str):
     """
     선택 기체 조회
     """
-    return cctv_service.get_drone(cctv_id)
+    return cctv_service.get_drone(drone_id)
 
 # 드론 상세 화면
-@router.get("/{cctv_id}/preview", operation_id="API-12", summary="원본과 현재 화면 비교", response_model=PreivewResponse,
+@router.get("/{drone_id}/details", operation_id="API-12", summary="원본과 현재 화면 비교", response_model=DetailsResponse,
             responses={404: {"description": "Drone not found"}},
             openapi_extra={"cctv_ids": ["user_cctv_03"]})
-def get_preview(cctv_id: str):
+def get_details(drone_id: str):
     """
     원본과 현재 화면 비교
     """
-    return cctv_service.get_preview(cctv_id)
+    return cctv_service.get_details(drone_id)
 
 
 

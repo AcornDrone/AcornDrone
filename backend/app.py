@@ -2,7 +2,9 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from pathlib import Path
 
-from router import auth, dashboard, cctv
+from router import auth, dashboard, cctv, reports, notices, faqs, mypage, admin, super_admin
+# popup, db, ai
+
 
 import logging
 
@@ -26,6 +28,13 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(cctv.router)
+
+app.include_router(reports.router)
+app.include_router(notices.router)
+app.include_router(faqs.router)
+app.include_router(mypage.router)
+app.include_router(admin.router)
+app.include_router(super_admin.router)
 
 @app.get("/", include_in_schema=False)
 def root():
