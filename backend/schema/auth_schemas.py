@@ -11,6 +11,25 @@ class LoginResponse(BaseModel):
     message: str
 
 
+# 로그아웃
+class LogoutRequest(BaseModel):
+    user_id: str
+
+class LogoutResponse(BaseModel):
+    success: bool
+    message: str
+    
+# 회원가입
+class RegisterRequest(BaseModel):
+    user_id: str
+    password: SecretStr
+
+class RegisterResponse(BaseModel):
+    success: bool
+    message: str
+
+
+
 if __name__ == "__main__":
     data = LoginRequest(user_id="user01", password="1234", passphrase="abcd")
     print(data)

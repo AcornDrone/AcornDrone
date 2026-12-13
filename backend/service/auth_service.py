@@ -3,8 +3,6 @@
 # test data
 from time import monotonic
 from threading import Lock
-
-from schema.auth_schemas import LoginRequest, LoginResponse
 from core.security import hash_password, verify_password
 
 ATTEMPTS = 3
@@ -45,7 +43,7 @@ users = {
 
 
 
-from schemas.auth_schemas import LoginRequest, LoginResponse
+from schema.auth_schemas import LoginRequest, LoginResponse, LogoutRequest, LogoutResponse, RegisterRequest, RegisterResponse
 
 def login(data:LoginRequest) ->LoginResponse:
     
@@ -90,4 +88,38 @@ def login(data:LoginRequest) ->LoginResponse:
 
 
 
+#미완
+def logout(data: LogoutRequest) -> LogoutResponse:
+    print("logout ing...")
+    user = users.get(data.user_id)
+    if user is None:
+        return LogoutResponse(success=False, message="로그인 정보가 일치하지 않습니다.")
+    
+    # Perform logout logic here (e.g., invalidate session, token, etc.)
+    return LogoutResponse(success=True, message="Success Logout")
 
+    # logout이 실패하는 경우?
+    
+# 미완(관리자 승인 필요)
+def register(data: RegisterRequest) -> RegisterResponse:
+    print("register ing...")
+    if data.user_id in users:
+        return RegisterResponse(success=False, message="이미 존재하는 사용자입니다.")
+    
+    # Hash the password before storing it
+    hashed_password = hash_password(data.password.get_secret_value())
+    
+    # Store the new user in the users dictionary
+    users[data.user_id] = {
+        "password": hashed_password,
+        "passphrase": "",  # You can set a default passphrase or handle it differently
+        "is_approved": False,  # New users might need admin approval
+        "is_locked": True,
+        "failed_attempts": 0,
+        "locked_until": 0.0
+    }
+    # 일단 is_locked를 true로 시작해놓긴 했는데 is_approved가 있어서 둘다 False로 시작해도 될듯. 혹시모르니 이중으로 해둠
+    
+    
+    
+    return RegisterResponse(success=True, message="회원가입이 완료되었습니다. 관리자 승인 후 이용가능합니다.")

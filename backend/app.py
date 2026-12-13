@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from pathlib import Path
 
-from router import auth
+from router import auth, dashboard, cctv
 
 import logging
 
@@ -24,11 +24,13 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(dashboard.router)
+app.include_router(cctv.router)
 
 @app.get("/", include_in_schema=False)
 def root():
     logger.info("Root endpoint called")
-    return {"status": "OK"}
+    return {"front": str(FRONT_DIR / "drone02.html")}
     # return FileResponse(FRONT_DIR / "drone02.html")
 
 @app.get("/health", tags=["System"])
