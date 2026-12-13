@@ -1,0 +1,98 @@
+# ==============================
+# Python Cache
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# ==============================
+# Virtual Environment
+# ==============================
+.venv/
+venv/
+env/
+.conda/
+
+# ==============================
+# Environment Variables
+# ==============================
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+
+# ==============================
+# FastAPI Runtime
+# ==============================
+uploads/
+outputs/
+temp/
+logs/
+*.log
+
+/storage/uploads/
+/storage/results/
+/storage/attachments/
+
+# ==============================
+# Local Database
+# ==============================
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# ==============================
+# Security
+# ==============================
+*.key
+*.p12
+*.pfx
+cwallet.sso
+ewallet.pem
+
+# ==============================
+# AI Model Weights
+# ==============================
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# ==============================
+# Testing & Coverage
+# ==============================
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ==============================
+# Python Build
+# ==============================
+build/
+dist/
+*.egg-info/
+
+# ==============================
+# IDE & Editor
+# ==============================
+.idea/
+.vscode/*.local.json
+*.swp
+
+# ==============================
+# Operating System
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>전술 드론 관제 시스템 (필수 + 중요 요구사항)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #111827;
+      --bg-card: #161f33;
+      --bg-subtle: #1e293b;
+      --border: #283548;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --sidebar-width: 240px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: "Noto Sans KR", "Segoe UI", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Auth Gate */
+    .auth-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: var(--bg-app);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+
+    .form-textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .msg-error {
+      font-size: 0.8rem;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+
+    .msg-ok {
+      font-size: 0.8rem;
+      color: #86efac;
+      min-height: 18px;
+    }
+
+    /* Main Layout */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      transition: width 0.2s ease, padding 0.2s ease;
+    }
+
+    body.sidebar-collapsed .sidebar {
+      width: 0;
+      padding: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+
+    .sidebar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 6px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-top h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .nav-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .nav-item {
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .nav-item:hover {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+    }
+
+    .nav-item.active {
+      background-color: var(--bg-subtle);
+      border-color: var(--accent-blue);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .sidebar-bottom {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 22px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .section-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .section-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      border-color: var(--accent-blue);
+    }
+
+    .btn-primary {
+      background-color: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent-blue);
+      color: #7dd3fc;
+    }
+
+    .btn-danger {
+      background-color: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-main);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 14px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 240px;
+    }
+
+    .card-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .viewport {
+      height: 220px;
+      background-color: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      overflow: hidden;
+    }
+
+    .viewport video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .drone-list-item {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+
+    .drone-list-item.active {
+      border-color: var(--accent-blue);
+    }
+
+    .board-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .board-item {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .board-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .board-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .log-box {
+      font-size: 0.82rem;
+      color: #7dd3fc;
+      min-height: 20px;
+    }
+
+    /* Guide Modal (user_main_01) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .guide-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 1024px) {
+      .charts-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .app-shell {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+      }
+
+      body.sidebar-collapsed .sidebar {
+        display: none;
+      }
+
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 로그인 / 회원가입 -->
+  <section id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <div>
+        <span class="section-sub">필수 + 중요 요구사항 통합</span>
+        <h1 style="font-size: 1.15rem; margin-top: 2px;">드론 관제 시스템</h1>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tabLoginBtn" type="button" class="btn btn-primary" onclick="setAuthMode('login')">로그인</button>
+        <button id="tabRegistBtn" type="button" class="btn" onclick="setAuthMode('regist')">회원가입</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label for="loginId">군번 / 아이디</label>
+          <input id="loginId" class="form-input" type="text" value="21-XXXXXXX" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPw">비밀번호 / 암구호</label>
+          <input id="loginPw" class="form-input" type="password" value="1234" required>
+        </div>
+        <div id="loginError" class="msg-error"></div>
+        <button type="submit" class="btn btn-primary" style="padding: 9px 12px;">로그인</button>
+      </form>
+
+      <form id="registForm" onsubmit="handleRegister(event)" style="display: none; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label for="regId">신규 군번 / 아이디</label>
+          <input id="regId" class="form-input" type="text" placeholder="예: 22-1234567" required>
+        </div>
+        <div class="form-group">
+          <label for="regPw">비밀번호</label>
+          <input id="regPw" class="form-input" type="password" placeholder="비밀번호 입력" required>
+        </div>
+        <div id="registMsg" class="msg-ok"></div>
+        <button type="submit" class="btn btn-primary" style="padding: 9px 12px;">회원가입 완료</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 첫 로그인 사이트 이용 방법 팝업 (user_main_01) -->
+  <div id="guideModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="modal-card">
+      <div class="section-head">
+        <h2 id="guideTitle" class="section-title">사이트 이용 방법 안내</h2>
+        <span class="badge">최초 접속 안내</span>
+      </div>
+      <ul class="guide-list">
+        <li><strong>대시보드:</strong> 선택 드론 화면과 시간별 탐지 상세 그래프, 드론 사용 여부 그래프를 확인합니다.</li>
+        <li><strong>CCTV:</strong> 드론 목록에서 기체를 선택하고 화면 및 상세 정보를 확인합니다.</li>
+        <li><strong>드론 명령:</strong> 드론을 선택해 목적지·구역 위치를 변경합니다.</li>
+        <li><strong>작전 상황 보고 / 공지·FAQ:</strong> 게시물과 공지사항, FAQ를 조회하고 작성·수정·삭제할 수 있습니다.</li>
+      </ul>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-primary" onclick="closeGuideModal()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관제 시스템 본문 -->
+  <div id="appShell" class="app-shell" style="display: none;">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-top">
+          <h1>드론 관제 메뉴</h1>
+          <button type="button" class="btn" onclick="toggleSidebar()">닫기</button>
+        </div>
+        <nav class="nav-menu">
+          <a class="nav-item active" data-tab="view-dashboard" onclick="openTab('view-dashboard')">대시보드</a>
+          <a class="nav-item" data-tab="view-cctv" onclick="openTab('view-cctv')">CCTV</a>
+          <a class="nav-item" data-tab="view-move" onclick="openTab('view-move')">드론 명령</a>
+          <a class="nav-item" data-tab="view-report" onclick="openTab('view-report')">작전 상황 보고</a>
+          <a class="nav-item" data-tab="view-notice" onclick="openTab('view-notice')">공지사항</a>
+          <a class="nav-item" data-tab="view-faq" onclick="openTab('view-faq')">FAQ</a>
+          <a class="nav-item" data-tab="view-mypage" onclick="openTab('view-mypage')">마이페이지</a>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div>접속 계정: <strong id="currentUserLabel">21-XXXXXXX</strong></div>
+        <button type="button" class="btn" onclick="openGuideModal()">이용 방법 보기</button>
+        <button type="button" class="btn btn-danger" onclick="handleLogout()">로그아웃</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div class="topbar">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button type="button" class="btn btn-primary" onclick="toggleSidebar()">☰ 사이드바 열기/닫기</button>
+          <strong id="headerTitle" style="font-size: 0.92rem;">대시보드</strong>
+        </div>
+        <span class="badge" id="selectedDroneBadge">선택 기체: DRONE-01</span>
+      </div>
+
+      <!-- 1. 대시보드 (필수 user_dashboard_01 + 중요 user_dashboard_02, user_dashboard_03) -->
+      <section id="view-dashboard" class="section-card tab-section">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">메인 드론 화면</h2>
+            <p class="section-sub">선택된 드론의 실시간 화면, 탐지 상세 그래프 및 드론 사용 현황</p>
+          </div>
+          <span class="badge" id="dashPosBadge">위치: A-01 구역</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card-box">
+            <div style="margin-bottom: 8px; font-size: 0.84rem; font-weight: 600;">드론 메인 화면</div>
+            <div id="dashMainViewport" class="viewport">[DRONE-01 실시간 화면 · A-01 구역]</div>
+          </div>
+          <div class="card-box" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+            <div>
+              <div style="font-size: 0.84rem; font-weight: 600; margin-bottom: 6px;">기체 상태 요약</div>
+              <p class="section-sub">기체명: <strong id="dashUnitText" style="color: var(--text-main);">DRONE-01</strong></p>
+              <p class="section-sub">상태: <strong id="dashStatusText" style="color: var(--accent-green);">운용 중</strong></p>
+              <p class="section-sub">배터리: <strong>86%</strong> · 고도: <strong>110m</strong></p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary" onclick="openTab('view-cctv')">CCTV 상세 보기</button>
+              <button type="button" class="btn" onclick="openTab('view-move')">드론 위치 변경</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="card-box">
+            <div style="margin-bottom: 8px; font-size: 0.84rem; font-weight: 600;">시간별 탐지 상세 그래프 (사람 · 전차 등)</div>
+            <div class="chart-box"><canvas id="detectionChart"></canvas></div>
+          </div>
+          <div class="card-box">
+            <div style="margin-bottom: 8px; font-size: 0.84rem; font-weight: 600;">드론 사용 여부 그래프</div>
+            <div class="chart-box"><canvas id="usageChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CCTV -->
+      <section id="view-cctv" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">CCTV 모니터링</h2>
+            <p class="section-sub">드론 화면 · 드론 선택 · 드론 상세 화면</p>
+          </div>
+        </div>
+
+        <div class="grid-3" id="cctvSelectorList"></div>
+
+        <div class="grid-2">
+          <div class="card-box">
+            <div style="margin-bottom: 8px; font-size: 0.84rem; font-weight: 600;">드론 화면</div>
+            <div id="cctvViewport" class="viewport">[CCTV 화면 대기]</div>
+          </div>
+          <div class="card-box">
+            <div style="margin-bottom: 8px; font-size: 0.84rem; font-weight: 600;">드론 상세 화면</div>
+            <div id="cctvDetailBox" class="section-sub" style="display: flex; flex-direction: column; gap: 6px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 드론 명령 -->
+      <section id="view-move" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">드론 명령</h2>
+            <p class="section-sub">드론 목록 선택 및 드론 위치 변경</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div style="display: flex; flex-direction: column; gap: 8px;" id="moveDroneList"></div>
+
+          <div class="card-box" style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="font-size: 0.86rem; font-weight: 600;">드론 위치 변경</div>
+            <div class="form-group">
+              <label for="moveTargetSelect">이동할 위치 선택</label>
+              <select id="moveTargetSelect" class="form-select">
+                <option value="A-01 구역">A-01 구역</option>
+                <option value="B-04 구역">B-04 구역</option>
+                <option value="C-02 구역">C-02 구역</option>
+                <option value="기지 복귀">기지 복귀</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="applyDroneMove()">위치 변경 적용</button>
+            <div id="moveLog" class="log-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 작전 상황 보고 (중요 user_report_01~04, admin_report_01~04) -->
+      <section id="view-report" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">작전 상황 보고</h2>
+            <p class="section-sub">게시물 조회 · 등록 · 수정 · 삭제 (제목, 내용, 첨부파일)</p>
+          </div>
+          <span class="badge" id="reportCountBadge">총 2건</span>
+        </div>
+
+        <form class="card-box" onsubmit="saveReport(event)" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.86rem; font-weight: 600;" id="reportFormTitle">새 상황보고 등록</div>
+          <input type="hidden" id="reportEditId">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="reportTitleInput">제목</label>
+              <input id="reportTitleInput" class="form-input" type="text" placeholder="예: B-04 구역 표적 이동 보고" required>
+            </div>
+            <div class="form-group">
+              <label for="reportFileInput">첨부파일명 (촬영 이미지 또는 영상)</label>
+              <input id="reportFileInput" class="form-input" type="text" placeholder="예: capture_01.png 또는 clip_01.mp4">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reportContentInput">내용</label>
+            <textarea id="reportContentInput" class="form-textarea" placeholder="현장 관측 내용을 입력하세요." required></textarea>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary" id="reportSubmitBtn">게시물 등록</button>
+            <button type="button" class="btn" onclick="resetReportForm()">초기화</button>
+          </div>
+        </form>
+
+        <div id="reportList" class="board-list"></div>
+      </section>
+
+      <!-- 5. 공지사항 (중요 user_notice_01~02, admin_notice_01~03) -->
+      <section id="view-notice" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">공지사항</h2>
+            <p class="section-sub">공지사항 조회 · 상세 조회 · 등록 · 수정 · 삭제</p>
+          </div>
+        </div>
+
+        <form class="card-box" onsubmit="saveNotice(event)" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.86rem; font-weight: 600;" id="noticeFormTitle">공지사항 등록</div>
+          <input type="hidden" id="noticeEditId">
+          <div class="form-group">
+            <label for="noticeTitleInput">공지 제목</label>
+            <input id="noticeTitleInput" class="form-input" type="text" placeholder="공지 제목 입력" required>
+          </div>
+          <div class="form-group">
+            <label for="noticeContentInput">공지 내용</label>
+            <textarea id="noticeContentInput" class="form-textarea" placeholder="공지 상세 내용 입력" required></textarea>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary">공지 저장</button>
+            <button type="button" class="btn" onclick="resetNoticeForm()">초기화</button>
+          </div>
+        </form>
+
+        <div class="grid-2">
+          <div id="noticeList" class="board-list"></div>
+          <div class="card-box" id="noticeDetailBox">
+            <div style="font-size: 0.86rem; font-weight: 600; margin-bottom: 6px;">공지사항 상세 조회</div>
+            <p class="section-sub">목록에서 공지를 선택하면 상세 내용이 표시됩니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. FAQ (중요 user_faq_01~02, admin_faq_01~03) -->
+      <section id="view-faq" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">FAQ</h2>
+            <p class="section-sub">FAQ 조회 · 상세 조회 · 등록 · 수정 · 삭제</p>
+          </div>
+        </div>
+
+        <form class="card-box" onsubmit="saveFaq(event)" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.86rem; font-weight: 600;" id="faqFormTitle">FAQ 등록</div>
+          <input type="hidden" id="faqEditId">
+          <div class="form-group">
+            <label for="faqQuestionInput">질문</label>
+            <input id="faqQuestionInput" class="form-input" type="text" placeholder="자주 묻는 질문 입력" required>
+          </div>
+          <div class="form-group">
+            <label for="faqAnswerInput">답변</label>
+            <textarea id="faqAnswerInput" class="form-textarea" placeholder="상세 답변 입력" required></textarea>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary">FAQ 저장</button>
+            <button type="button" class="btn" onclick="resetFaqForm()">초기화</button>
+          </div>
+        </form>
+
+        <div class="grid-2">
+          <div id="faqList" class="board-list"></div>
+          <div class="card-box" id="faqDetailBox">
+            <div style="font-size: 0.86rem; font-weight: 600; margin-bottom: 6px;">FAQ 상세 조회</div>
+            <p class="section-sub">목록에서 질문을 선택하면 상세 답변이 표시됩니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. 마이페이지 -->
+      <section id="view-mypage" class="section-card tab-section" style="display: none;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">마이페이지</h2>
+            <p class="section-sub">계정 확인 및 회원탈퇴</p>
+          </div>
+        </div>
+
+        <div class="card-box" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>현재 로그인 계정: <strong id="mypageUserId">21-XXXXXXX</strong></div>
+          <p class="section-sub">회원탈퇴를 진행하면 현재 계정 세션이 종료되고 로그인 화면으로 돌아갑니다.</p>
+          <div>
+            <button type="button" class="btn btn-danger" onclick="handleWithdraw()">회원탈퇴</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const DRONES = [
+      { id: "DRONE-01", sector: "A-01 구역", status: "운용 중", battery: "86%", alt: "110m", videoSrc: "" },
+      { id: "DRONE-02", sector: "B-04 구역", status: "운용 중", battery: "78%", alt: "120m", videoSrc: "" },
+      { id: "DRONE-03", sector: "C-02 구역", status: "대기 중", battery: "94%", alt: "0m", videoSrc: "" }
+    ];
+
+    let selectedDroneId = DRONES[0].id;
+    let failedAttempts = 0;
+    let lockedUntil = 0;
+    const registeredUsers = { "21-XXXXXXX": "1234" };
+    let activeUser = "21-XXXXXXX";
+    const shownGuideUsers = {};
+
+    let reports = [
+      { id: 1, title: "B-04 구역 기갑 이동 포착", content: "북측 진입로 인근 차량 및 전차 이동 정황 확인.", attachment: "capture_b04.png", author: "21-XXXXXXX" },
+      { id: 2, title: "A-01 구역 정찰 완료", content: "특이 동향 없음, 정상 귀환 대기 중.", attachment: "patrol_a01.mp4", author: "20-XXXXXXX" }
+    ];
+
+    let notices = [
+      { id: 1, title: "관제 시스템 운영 기준 안내", content: "정찰 구역 이동 명령 전 배터리 잔량과 기체 상태를 확인해 주세요." },
+      { id: 2, title: "상황보고 첨부파일 등록 규칙", content: "탐지 영상 또는 캡처 이미지 파일명을 명확히 기재해 등록해 주세요." }
+    ];
+
+    let faqs = [
+      { id: 1, question: "드론 위치는 어떻게 변경하나요?", content: "좌측 메뉴의 '드론 명령'에서 기체를 선택한 뒤 이동할 구역을 지정하고 적용 버튼을 누릅니다." },
+      { id: 2, question: "CCTV 화면이 비어 있을 때는 어떻게 하나요?", content: "해당 기체가 대기 중이거나 통신 상태가 오프라인인지 상태를 먼저 확인해 주세요." }
+    ];
+
+    Chart.defaults.color = "#94a3b8";
+    Chart.defaults.borderColor = "#283548";
+    Chart.defaults.font.family = '"Noto Sans KR", "Segoe UI", sans-serif';
+
+    const detectionChart = new Chart(document.getElementById("detectionChart"), {
+      type: "line",
+      data: {
+        labels: ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"],
+        datasets: [
+          { label: "사람", data: [3, 6, 9, 8, 12, 10], borderColor: "#38bdf8", tension: 0.3 },
+          { label: "전차", data: [0, 1, 2, 2, 3, 2], borderColor: "#ef4444", tension: 0.25 },
+          { label: "기타", data: [1, 2, 2, 3, 4, 2], borderColor: "#f59e0b", tension: 0.3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 3 } } }
+      }
+    });
+
+    const usageChart = new Chart(document.getElementById("usageChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["사용 중", "미사용(대기/점검)"],
+        datasets: [{
+          data: [2, 1],
+          backgroundColor: ["#22c55e", "#f59e0b"],
+          borderColor: "#161f33",
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "60%",
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+
+    function openGuideModal() {
+      document.getElementById("guideModal").style.display = "flex";
+    }
+
+    function closeGuideModal() {
+      document.getElementById("guideModal").style.display = "none";
+    }
+
+    function setAuthMode(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("loginForm").style.display = isLogin ? "flex" : "none";
+      document.getElementById("registForm").style.display = isLogin ? "none" : "flex";
+      document.getElementById("tabLoginBtn").className = isLogin ? "btn btn-primary" : "btn";
+      document.getElementById("tabRegistBtn").className = !isLogin ? "btn btn-primary" : "btn";
+      document.getElementById("loginError").textContent = "";
+      document.getElementById("registMsg").textContent = "";
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const now = Date.now();
+      const errEl = document.getElementById("loginError");
+
+      if (now < lockedUntil) {
+        const remainSec = Math.ceil((lockedUntil - now) / 1000);
+        errEl.textContent = "로그인 시도 횟수 초과로 잠금되었습니다. " + remainSec + "초 후 다시 시도하세요.";
+        return;
+      }
+
+      const id = document.getElementById("loginId").value.trim();
+      const pw = document.getElementById("loginPw").value;
+
+      if (registeredUsers[id] && registeredUsers[id] === pw) {
+        failedAttempts = 0;
+        errEl.textContent = "";
+        activeUser = id;
+        document.getElementById("currentUserLabel").textContent = activeUser;
+        document.getElementById("mypageUserId").textContent = activeUser;
+        document.getElementById("authGate").style.display = "none";
+        document.getElementById("appShell").style.display = "flex";
+        renderAllDroneViews();
+        renderReports();
+        renderNotices();
+        renderFaqs();
+        detectionChart.resize();
+        usageChart.resize();
+
+        if (!shownGuideUsers[activeUser]) {
+          shownGuideUsers[activeUser] = true;
+          openGuideModal();
+        }
+      } else {
+        failedAttempts += 1;
+        if (failedAttempts >= 3) {
+          lockedUntil = Date.now() + 15000;
+          errEl.textContent = "3회 연속 실패하여 15초간 로그인이 잠금되었습니다.";
+        } else {
+          errEl.textContent = "계정 또는 비밀번호가 일치하지 않습니다. (" + failedAttempts + "/3회)";
+        }
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const id = document.getElementById("regId").value.trim();
+      const pw = document.getElementById("regPw").value;
+      registeredUsers[id] = pw;
+      document.getElementById("loginId").value = id;
+      document.getElementById("loginPw").value = pw;
+      document.getElementById("registMsg").textContent = "회원가입이 완료되었습니다. 로그인 탭에서 접속하세요.";
+    }
+
+    function handleLogout() {
+      closeGuideModal();
+      document.getElementById("appShell").style.display = "none";
+      document.getElementById("authGate").style.display = "flex";
+      setAuthMode("login");
+    }
+
+    function handleWithdraw() {
+      delete registeredUsers[activeUser];
+      handleLogout();
+      document.getElementById("loginError").textContent = "회원탈퇴가 처리되었습니다.";
+    }
+
+    function toggleSidebar() {
+      document.body.classList.toggle("sidebar-collapsed");
+      setTimeout(() => {
+        detectionChart.resize();
+        usageChart.resize();
+      }, 220);
+    }
+
+    function openTab(tabId) {
+      const titles = {
+        "view-dashboard": "대시보드",
+        "view-cctv": "CCTV",
+        "view-move": "드론 명령",
+        "view-report": "작전 상황 보고",
+        "view-notice": "공지사항",
+        "view-faq": "FAQ",
+        "view-mypage": "마이페이지"
+      };
+
+      document.querySelectorAll(".tab-section").forEach((sec) => {
+        sec.style.display = sec.id === tabId ? "flex" : "none";
+      });
+      document.querySelectorAll(".nav-item").forEach((nav) => {
+        nav.classList.toggle("active", nav.getAttribute("data-tab") === tabId);
+      });
+      document.getElementById("headerTitle").textContent = titles[tabId] || "대시보드";
+
+      if (tabId === "view-dashboard") {
+        detectionChart.resize();
+        usageChart.resize();
+      }
+    }
+
+    function getSelectedDrone() {
+      return DRONES.find((d) => d.id === selectedDroneId) || DRONES[0];
+    }
+
+    function selectDrone(id) {
+      selectedDroneId = id;
+      renderAllDroneViews();
+    }
+
+    function applyDroneMove() {
+      const drone = getSelectedDrone();
+      const targetSector = document.getElementById("moveTargetSelect").value;
+      drone.sector = targetSector;
+      drone.status = targetSector === "기지 복귀" ? "복귀 중" : "이동 중";
+      renderAllDroneViews();
+      document.getElementById("moveLog").textContent = drone.id + " 위치가 '" + targetSector + "'(으)로 변경되었습니다.";
+    }
+
+    function renderViewportContent(container, drone) {
+      if (!container) return;
+      if (drone.videoSrc) {
+        container.innerHTML = `<video src="${drone.videoSrc}" autoplay muted loop playsinline></video>`;
+      } else {
+        container.textContent = `[${drone.id} 실시간 화면 · ${drone.sector}]`;
+      }
+    }
+
+    function renderAllDroneViews() {
+      const drone = getSelectedDrone();
+
+      document.getElementById("selectedDroneBadge").textContent = "선택 기체: " + drone.id;
+      document.getElementById("dashPosBadge").textContent = "위치: " + drone.sector;
+      document.getElementById("dashUnitText").textContent = drone.id;
+      document.getElementById("dashStatusText").textContent = drone.status;
+      renderViewportContent(document.getElementById("dashMainViewport"), drone);
+
+      const activeCount = DRONES.filter((d) => d.status === "운용 중" || d.status === "이동 중" || d.status === "복귀 중").length;
+      const idleCount = DRONES.length - activeCount;
+      usageChart.data.datasets[0].data = [activeCount, idleCount];
+      usageChart.update();
+
+      const cctvSelector = document.getElementById("cctvSelectorList");
+      if (cctvSelector) {
+        cctvSelector.innerHTML = DRONES.map((d) => `
+          <div class="drone-list-item ${d.id === drone.id ? "active" : ""}" onclick="selectDrone('${d.id}')">
+            <div><strong>${d.id}</strong><div class="section-sub">${d.sector}</div></div>
+            <span class="badge">${d.status}</span>
+          </div>
+        `).join("");
+      }
+
+      renderViewportContent(document.getElementById("cctvViewport"), drone);
+
+      const detailBox = document.getElementById("cctvDetailBox");
+      if (detailBox) {
+        detailBox.innerHTML = `
+          <div>기체 ID: <strong style="color: var(--text-main);">${drone.id}</strong></div>
+          <div>현재 위치: <strong style="color: var(--text-main);">${drone.sector}</strong></div>
+          <div>운용 상태: <strong style="color: var(--text-main);">${drone.status}</strong></div>
+          <div>배터리 / 고도: <strong style="color: var(--text-main);">${drone.battery} / ${drone.alt}</strong></div>
+        `;
+      }
+
+      const moveList = document.getElementById("moveDroneList");
+      if (moveList) {
+        moveList.innerHTML = DRONES.map((d) => `
+          <div class="drone-list-item ${d.id === drone.id ? "active" : ""}" onclick="selectDrone('${d.id}')">
+            <div><strong>${d.id}</strong><span class="section-sub" style="margin-left: 8px;">${d.sector}</span></div>
+            <span class="badge">${d.status}</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    /* 작전 상황 보고 CRUD */
+    function renderReports() {
+      document.getElementById("reportCountBadge").textContent = "총 " + reports.length + "건";
+      const container = document.getElementById("reportList");
+      if (!reports.length) {
+        container.innerHTML = '<div class="card-box section-sub">등록된 상황보고가 없습니다.</div>';
+        return;
+      }
+      container.innerHTML = reports.map((r) => `
+        <div class="board-item">
+          <div class="board-item-top">
+            <strong>${r.title}</strong>
+            <div class="board-actions">
+              <button type="button" class="btn" onclick="editReport(${r.id})">수정</button>
+              <button type="button" class="btn btn-danger" onclick="deleteReport(${r.id})">삭제</button>
+            </div>
+          </div>
+          <p class="section-sub">${r.content}</p>
+          <div class="section-sub">첨부파일: ${r.attachment || "없음"} · 작성자: ${r.author}</div>
+        </div>
+      `).join("");
+    }
+
+    function saveReport(e) {
+      e.preventDefault();
+      const editId = Number(document.getElementById("reportEditId").value);
+      const title = document.getElementById("reportTitleInput").value.trim();
+      const attachment = document.getElementById("reportFileInput").value.trim();
+      const content = document.getElementById("reportContentInput").value.trim();
+
+      if (editId) {
+        reports = reports.map((r) => (r.id === editId ? { ...r, title, attachment, content } : r));
+      } else {
+        const nextId = reports.length ? Math.max(...reports.map((r) => r.id)) + 1 : 1;
+        reports.unshift({ id: nextId, title, attachment, content, author: activeUser });
+      }
+      resetReportForm();
+      renderReports();
+    }
+
+    function editReport(id) {
+      const target = reports.find((r) => r.id === id);
+      if (!target) return;
+      document.getElementById("reportEditId").value = target.id;
+      document.getElementById("reportTitleInput").value = target.title;
+      document.getElementById("reportFileInput").value = target.attachment;
+      document.getElementById("reportContentInput").value = target.content;
+      document.getElementById("reportFormTitle").textContent = "상황보고 수정 (#" + target.id + ")";
+      document.getElementById("reportSubmitBtn").textContent = "수정 저장";
+    }
+
+    function deleteReport(id) {
+      reports = reports.filter((r) => r.id !== id);
+      renderReports();
+    }
+
+    function resetReportForm() {
+      document.getElementById("reportEditId").value = "";
+      document.getElementById("reportTitleInput").value = "";
+      document.getElementById("reportFileInput").value = "";
+      document.getElementById("reportContentInput").value = "";
+      document.getElementById("reportFormTitle").textContent = "새 상황보고 등록";
+      document.getElementById("reportSubmitBtn").textContent = "게시물 등록";
+    }
+
+    /* 공지사항 CRUD */
+    function renderNotices() {
+      const list = document.getElementById("noticeList");
+      if (!notices.length) {
+        list.innerHTML = '<div class="card-box section-sub">등록된 공지사항이 없습니다.</div>';
+        return;
+      }
+      list.innerHTML = notices.map((n) => `
+        <div class="board-item">
+          <div class="board-item-top">
+            <strong style="cursor: pointer;" onclick="viewNoticeDetail(${n.id})">${n.title}</strong>
+            <div class="board-actions">
+              <button type="button" class="btn" onclick="viewNoticeDetail(${n.id})">상세</button>
+              <button type="button" class="btn" onclick="editNotice(${n.id})">수정</button>
+              <button type="button" class="btn btn-danger" onclick="deleteNotice(${n.id})">삭제</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function viewNoticeDetail(id) {
+      const n = notices.find((item) => item.id === id);
+      if (!n) return;
+      document.getElementById("noticeDetailBox").innerHTML = `
+        <div style="font-size: 0.9rem; font-weight: 700; margin-bottom: 6px;">${n.title}</div>
+        <p class="section-sub" style="color: var(--text-main);">${n.content}</p>
+      `;
+    }
+
+    function saveNotice(e) {
+      e.preventDefault();
+      const editId = Number(document.getElementById("noticeEditId").value);
+      const title = document.getElementById("noticeTitleInput").value.trim();
+      const content = document.getElementById("noticeContentInput").value.trim();
+
+      if (editId) {
+        notices = notices.map((n) => (n.id === editId ? { ...n, title, content } : n));
+      } else {
+        const nextId = notices.length ? Math.max(...notices.map((n) => n.id)) + 1 : 1;
+        notices.unshift({ id: nextId, title, content });
+      }
+      resetNoticeForm();
+      renderNotices();
+    }
+
+    function editNotice(id) {
+      const n = notices.find((item) => item.id === id);
+      if (!n) return;
+      document.getElementById("noticeEditId").value = n.id;
+      document.getElementById("noticeTitleInput").value = n.title;
+      document.getElementById("noticeContentInput").value = n.content;
+      document.getElementById("noticeFormTitle").textContent = "공지사항 수정 (#" + n.id + ")";
+    }
+
+    function deleteNotice(id) {
+      notices = notices.filter((n) => n.id !== id);
+      renderNotices();
+    }
+
+    function resetNoticeForm() {
+      document.getElementById("noticeEditId").value = "";
+      document.getElementById("noticeTitleInput").value = "";
+      document.getElementById("noticeContentInput").value = "";
+      document.getElementById("noticeFormTitle").textContent = "공지사항 등록";
+    }
+
+    /* FAQ CRUD */
+    function renderFaqs() {
+      const list = document.getElementById("faqList");
+      if (!faqs.length) {
+        list.innerHTML = '<div class="card-box section-sub">등록된 FAQ가 없습니다.</div>';
+        return;
+      }
+      list.innerHTML = faqs.map((f) => `
+        <div class="board-item">
+          <div class="board-item-top">
+            <strong style="cursor: pointer;" onclick="viewFaqDetail(${f.id})">Q. ${f.question}</strong>
+            <div class="board-actions">
+              <button type="button" class="btn" onclick="viewFaqDetail(${f.id})">상세</button>
+              <button type="button" class="btn" onclick="editFaq(${f.id})">수정</button>
+              <button type="button" class="btn btn-danger" onclick="deleteFaq(${f.id})">삭제</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function viewFaqDetail(id) {
+      const f = faqs.find((item) => item.id === id);
+      if (!f) return;
+      document.getElementById("faqDetailBox").innerHTML = `
+        <div style="font-size: 0.9rem; font-weight: 700; margin-bottom: 6px;">Q. ${f.question}</div>
+        <p class="section-sub" style="color: var(--text-main);">A. ${f.content}</p>
+      `;
+    }
+
+    function saveFaq(e) {
+      e.preventDefault();
+      const editId = Number(document.getElementById("faqEditId").value);
+      const question = document.getElementById("faqQuestionInput").value.trim();
+      const content = document.getElementById("faqAnswerInput").value.trim();
+
+      if (editId) {
+        faqs = faqs.map((f) => (f.id === editId ? { ...f, question, content } : f));
+      } else {
+        const nextId = faqs.length ? Math.max(...faqs.map((f) => f.id)) + 1 : 1;
+        faqs.unshift({ id: nextId, question, content });
+      }
+      resetFaqForm();
+      renderFaqs();
+    }
+
+    function editFaq(id) {
+      const f = faqs.find((item) => item.id === id);
+      if (!f) return;
+      document.getElementById("faqEditId").value = f.id;
+      document.getElementById("faqQuestionInput").value = f.question;
+      document.getElementById("faqAnswerInput").value = f.content;
+      document.getElementById("faqFormTitle").textContent = "FAQ 수정 (#" + f.id + ")";
+    }
+
+    function deleteFaq(id) {
+      faqs = faqs.filter((f) => f.id !== id);
+      renderFaqs();
+    }
+
+    function resetFaqForm() {
+      document.getElementById("faqEditId").value = "";
+      document.getElementById("faqQuestionInput").value = "";
+      document.getElementById("faqAnswerInput").value = "";
+      document.getElementById("faqFormTitle").textContent = "FAQ 등록";
+    }
+  </script>
+</body>
+</html>

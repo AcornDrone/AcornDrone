@@ -1,0 +1,37 @@
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+from pathlib import Path
+
+from router import auth
+
+import logging
+
+from fastapi.responses import FileResponse
+
+BASE_DIR = Path(__file__).resolve().parent
+FRONT_DIR = BASE_DIR / "frontend"
+
+
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(
+    title="Drone Backend API",
+    version="0.1.0",
+    description="Weather Robust Object Detection for Drones",
+    openapi_tags=None
+)
+
+app.include_router(auth.router)
+
+@app.get("/", include_in_schema=False)
+def root():
+    logger.info("Root endpoint called")
+    return {"status": "OK"}
+    # return FileResponse(FRONT_DIR / "drone02.html")
+
+@app.get("/health", tags=["System"])
+def health():
+    return {"status": "OK"}
+
