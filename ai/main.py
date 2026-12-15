@@ -1,0 +1,228 @@
+import random
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader
+from torchvision import transforms
+
+
+from args import main_args
+from utils.logger import setup_logger
+from utils import WeatherDataset
+from utils.metrics import psnr,ssim
+from models import *
+
+from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
+
+def main():
+    #----------------------------
+    # 1. Device
+    #----------------------------
+    parser = main_args()
+    args = parser.parse_args()
+    logger = setup_logger(args.save_path)
+    logger.info(args)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    logger.info(f"Device: {device}")
+
+    #seed
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+
+    #-----------------------------
+    # 2. Data Processing
+    #-----------------------------
+    data_dir = Path(__file__).resolve().parent / args.data_dir
+    orig_dir = Path(__file__).resolve().parent / args.orig_dir
+    ## for ablation study with normalize
+    # normalize = transforms.Normalize(mean=[0.479293, 0.462307, 0.418472], std=[0.255433, 0.238714, 0.232585])
+    # train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor(), normalize])
+    # val_transform   = transforms.Compose([transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor(), normalize])
+    
+    train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor()])
+    val_transform   = transforms.Compose([transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor()])
+            
+    train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
+    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
+    test_dataset  = WeatherDataset(root=data_dir, orig = orig_dir, split="test",  transform=val_transform)
+    
+    #-----------------------------
+    # 3. Data Loader
+    #-----------------------------
+    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True,  num_workers = args.workers, pin_memory=False)
+    val_loader   = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
+    test_loader  = DataLoader(test_dataset,  batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
+    
+    images, clean_images, weather_labels = next(iter(train_loader))
+    print(images.shape)
+    print(clean_images.shape)
+    print(weather_labels.shape)
+    print(weather_labels)
+    
+    #-----------------------------
+    # 4. Load Model
+    #-----------------------------
+    model = build_model(args.name, base=args.base)
+    model.to(device)
+    logger.info(model)
+    
+    #-----------------------------
+    # 5. Criterion / Optimizer
+    #-----------------------------
+    # criterion = nn.CrossEntropyLoss() # loss 변경필요!!
+    criterion = nn.L1Loss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    
+    criterion_rec = nn.L1Loss()
+    criterion_cls = nn.CrossEntropyLoss()
+    
+    
+    
+    
+    
+    # Pretrained / Resume checkpoint
+    start_epoch = 0
+    best_acc = 0.0
+    
+    
+    if args.resume:
+        start_epoch, best_psnr = resume_checkpoint(model, optimizer, args.resume, device)
+        logger.info(f"Checkpoint loaded: {args.resume}")
+        logger.info(f"Resume epoch: {start_epoch}")
+        logger.info(f"Best PSNR: {best_psnr:.4f}")
+        
+    elif args.pretrained:
+        load_pretrained(model, args.pretrained, device)
+        
+    
+    #-----------------------------
+    # 6. Training / Validation
+    #-----------------------------
+    for epoch in range(start_epoch, args.epochs):
+        logger.info(f"\nEpoch[{epoch+1}/{args.epochs}]")
+    
+        # train_loss, train_acc = train(train_loader, model, criterion, optimizer, device, logger)
+        # val_loss,   val_acc   = validate(val_loader, model, criterion, device, logger)
+        train_loss, train_psnr = train(train_loader, model, criterion, optimizer, device, logger)
+        val_loss,   val_psnr   = validate(val_loader, model, criterion, device, logger)
+                
+        logger.info(f"Train Loss: {train_loss:4f} | " f"Train PSNR : {train_psnr:.2f}")# f"Train Acc : {train_acc:.2f}")
+        logger.info(f"Val Loss  : {val_loss:4f} | " f"Val PSNR   : {val_psnr:.2f}")
+                    # f"Val Acc   : {val_acc:.2f}")
+        
+        #-----------------------------
+        # 7. Save checkpoint
+        #-----------------------------
+        # is_best = val_acc > best_acc
+        is_best = val_psnr > best_psnr
+        
+        if is_best:
+            # best_acc = val_acc
+            best_psnr = val_psnr
+            logger.info(f"Best model | Epoch: {epoch + 1} | Acc: {best_acc}")
+        
+        save_checkpoint({
+                "epoch"     : epoch + 1,
+                "model_name": args.name,
+                "base"      : args.base,
+                "model"     : model.state_dict(),
+                "optimizer" : optimizer.state_dict(),
+                "best_psnr" : best_psnr,
+                "psnr"      : val_psnr
+                }, is_best, args.save_path)            # "best_acc" : best_acc
+    
+    logger.info(f"Final Acc: {best_acc}")   
+
+def train(train_loader, model, criterion, optimizer, device, logger):
+    
+    # Dropout, BatchNorm 등을 train mode로 설정
+    model.train()
+    
+    total_loss = 0.0
+    correct = 0
+    total = 0
+    
+    for batch_idx, (images, clean_images, targets) in enumerate(train_loader):
+        # data를 gpu로 이동
+        images  = images.to(device, non_blocking=True)
+        clean_images = clean_images.to(device, non_blocking=True)
+        targets = targets.to(device, non_blocking=True)
+
+        # 이전 iteration의 gradient 제거
+        optimizer.zero_grad()
+        
+        # Forward
+        outputs = model(images) #shape: [batch_size,1000]
+        loss = criterion(outputs, targets)
+        loss.backward()
+        optimizer.step()
+        _, predicted = outputs.max(1)
+    
+        batch_size = targets.size(0)
+        batch_correct = predicted.eq(targets).sum().item()
+        
+        total_loss += (loss.item()*images.size(0))
+        total      += batch_size
+        correct    += batch_correct
+
+        batch_acc = (100.0 * batch_correct / batch_size)
+        logger.info(
+            f"Train Batch [{batch_idx + 1}/{len(train_loader)}] | "
+            f"Loss : {loss.item():.4f} | "
+            f"Acc : {batch_acc:.2f}"
+        )
+    average_loss = total_loss / total
+    accuracy = (100.0 * correct / total)
+    
+    return average_loss, accuracy
+
+# ================================================================
+# Validation
+# ================================================================
+def validate(val_loader, model, criterion, device, logger):
+    # Dropout, BatchNorm 등을 train mode로 설정
+    model.eval()
+    
+    total_loss = 0.0
+    correct = 0
+    total = 0
+    
+    #validation에서는 gradient가 필요없음
+    with torch.no_grad():
+        for batch_idx, (images, targets) in enumerate(val_loader):
+            # data를 gpu로 이동
+            images  = images.to(device, non_blocking=True)
+            targets = targets.to(device, non_blocking=True)
+            
+            # Forward
+            outputs = model(images)
+            loss = criterion(outputs, targets)
+            _, predicted = outputs.max(1)
+            
+            batch_size = targets.size(0)
+            batch_correct = predicted.eq(targets).sum().item()
+                        
+            total_loss += (loss.item()*images.size(0))
+            total      += batch_size
+            correct    += batch_correct
+            
+            batch_acc = (100.0 * batch_correct / batch_size)
+            
+            logger.info(
+                f"Val Batch [{batch_idx+1}/{len(val_loader)}] | "
+                f"Loss: {loss.item():.4f} | "
+                f"Acc : {batch_acc:.2f}"
+                    )
+            
+    average_loss = total_loss / total
+    accuracy = (100.0 * correct / total)
+        
+    return average_loss, accuracy
+
+    
+if __name__ == "__main__":
+    main()
