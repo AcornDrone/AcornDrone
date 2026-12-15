@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from pathlib import Path
 
-from router import auth, dashboard, cctv, reports, notices, faqs, mypage, admin, super_admin
+from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
 # popup, db, ai
 
 
@@ -10,7 +10,7 @@ import logging
 
 from fastapi.responses import FileResponse
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 FRONT_DIR = BASE_DIR / "frontend"
 
 
@@ -27,7 +27,7 @@ app = FastAPI(
 
 app.include_router(auth.router)
 app.include_router(dashboard.router)
-app.include_router(cctv.router)
+# app.include_router(cctv.router)
 
 app.include_router(reports.router)
 app.include_router(notices.router)
@@ -39,8 +39,8 @@ app.include_router(super_admin.router)
 @app.get("/", include_in_schema=False)
 def root():
     logger.info("Root endpoint called")
-    return {"front": str(FRONT_DIR / "drone02.html")}
-    # return FileResponse(FRONT_DIR / "drone02.html")
+    # return {"front": str(FRONT_DIR / "drone_ex.html")}
+    return FileResponse(FRONT_DIR / "drone_ex.html", media_type="text/html")
 
 @app.get("/health", tags=["System"])
 def health():

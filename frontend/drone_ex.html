@@ -843,7 +843,7 @@
       document.getElementById("registMsg").textContent = "";
     }
 
-    function handleLogin(e) {
+    /*function handleLogin(e) {
       e.preventDefault();
       const now = Date.now();
       const errEl = document.getElementById("loginError");
@@ -884,6 +884,89 @@
         } else {
           errEl.textContent = "계정 또는 비밀번호가 일치하지 않습니다. (" + failedAttempts + "/3회)";
         }
+      }
+    }*/
+    async function handleLogin(e) {
+
+      // 기본 폼 제출 및 페이지 새로고침 방지
+      e.preventDefault();
+
+      // 입력값 가져오기
+      const id = document.getElementById("loginId").value.trim();
+      const pw = document.getElementById("loginPw").value;
+
+      // 오류 메시지 출력 영역
+      const errEl = document.getElementById("loginError");
+
+      errEl.textContent = "";
+
+      try {
+
+          // FastAPI 로그인 요청
+          const response = await fetch("/api/auth/login", {
+
+              method: "POST",
+
+              headers: {
+                  "Content-Type": "application/json"
+              },
+
+              body: JSON.stringify({
+                  user_id: id,
+                  password: pw
+              })
+          });
+
+          // 서버 응답을 JavaScript 객체로 변환
+          const data = await response.json();
+
+          // 로그인 실패
+          if (!response.ok) {
+              errEl.textContent =
+                  data.message || "입력 정보를 확인해주세요.";
+
+              return;
+          }
+
+          // JWT 저장 (로컬 테스트용)
+          sessionStorage.setItem(
+              "access_token",
+              data.access_token
+          );
+
+          // 현재 로그인 사용자 설정
+          activeUser = id;
+
+          document.getElementById("currentUserLabel").textContent = activeUser;
+          document.getElementById("mypageUserId").textContent = activeUser;
+
+          // 로그인 화면 숨기기
+          document.getElementById("authGate").style.display = "none";
+
+          // 대시보드 화면 표시
+          document.getElementById("appShell").style.display = "flex";
+
+          // 기존 화면 렌더링
+          renderAllDroneViews();
+          renderReports();
+          renderNotices();
+          renderFaqs();
+
+          detectionChart.resize();
+          usageChart.resize();
+
+          // 최초 로그인 시 이용 안내
+          if (!shownGuideUsers[activeUser]) {
+              shownGuideUsers[activeUser] = true;
+              openGuideModal();
+          }
+
+      } catch (error) {
+
+          console.error(error);
+
+          errEl.textContent =
+              "로그인 처리 중 오류가 발생했습니다.";
       }
     }
 

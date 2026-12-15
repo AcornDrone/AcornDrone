@@ -4,7 +4,18 @@ from schema.cctv_schemas import CCTVResponse, DetailsResponse
 
 from service import cctv_service
 
-router = APIRouter(prefix="/api/drones", tags=["cctv"])
+router = APIRouter(prefix="/api/cctv", tags=["cctv"])
+
+
+
+@router.get("/slots",summary="CCTV 전체 화면 조회", response_model=CCTVResponse,)
+def get_cctv_slots():
+    return cctv_service.get_cctv_slots()
+
+
+
+
+
 
 # 드론 화면 조회
 @router.get("", operation_id="API-10", summary="CCTV 화면 목록", response_model=list[CCTVResponse],

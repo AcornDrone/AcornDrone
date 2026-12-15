@@ -1,35 +1,81 @@
 from pydantic import BaseModel, Field, SecretStr
+from typing import Literal
 
-# 로그인 화면에서 입력받는 군번, 비밀번호, 암구호
+# from core.enums import AccountStatus
+"""
+API-01 로그인
+- 군번, 비밀번호 입력
+- 로그인 성공 시 JWT 발급
+- 로그인 실패 시 오류 메시지 반환
+
+API-02 로그아웃
+- Authorization Header로 JWT 전달
+- Request Body 불필요
+
+API-03 회원가입
+- 군번, 비밀번호 입력
+- 가입 성공 시 관리자 승인대기
+
+To do
+- 계정 상태값 정의
+- core.enums 사용 여부 결정
+- 공통 오류 응답 정의
+- 군번 및 비밀번호 정책 확정
+"""
+
+#=============================
+# 1. 로그인
+#=============================
+
+# 로그인
 class LoginRequest(BaseModel):
-    user_id: str
-    password: SecretStr
-    passphrase: SecretStr
+    user_id: str = Field(min_length=1, pattern=r"\S", description="군번")
+    password: SecretStr = Field(min_length=1, description="비밀번호")
 
+# 로그인 성공
 class LoginResponse(BaseModel):
-    success: bool
+    success: Literal[True] = True
     message: str
+    access_token: str = Field(min_length=1, pattern=r"\S", description="access_token")
+    token_type: Literal["bearer"] = "bearer"
 
 
+#=============================
+# 2. 로그아웃
+#=============================
 # 로그아웃
-class LogoutRequest(BaseModel):
-    user_id: str
-
 class LogoutResponse(BaseModel):
     success: bool
     message: str
-    
-# 회원가입
-class RegisterRequest(BaseModel):
-    user_id: str
-    password: SecretStr
 
-class RegisterResponse(BaseModel):
+
+#=============================
+# 3. 회원가입
+#=============================
+
+# 회원가입
+class RegistRequest(BaseModel):
+    user_id: str = Field(min_length=1, pattern=r"\S", description="군번")
+    password: SecretStr = Field(min_length=1, description="비밀번호")
+
+# 회원가입 성공(승인대기)
+class RegistResponse(BaseModel):
     success: bool
+    message: str
+    account_status: Literal["승인대기"] = "승인대기"
+    # account_status: Literal[AccountStatus.PENDING] = AccountStatus.PENDING
+
+
+#=============================
+# 4. 인증에러
+#=============================
+
+# 로그인, 로그아웃, 회원가입 실패에 대한
+class AuthErrorResponse(BaseModel):
+    success: Literal[False] = False
     message: str
 
 
-
 if __name__ == "__main__":
-    data = LoginRequest(user_id="user01", password="1234", passphrase="abcd")
+    data = LoginRequest(user_id="user01", password="1234")
     print(data)
