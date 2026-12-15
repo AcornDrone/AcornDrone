@@ -17,7 +17,7 @@ bearer = HTTPBearer(auto_error=False)
 
 def require_login(credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)])->None:
     if (credentials is None or auth_service._active_claims(credentials.credentials) is None):
-        raise HTTPException(status_code=401, deail="로그인이 필요하거나 세션이 유효하지 않습니다.", headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(status_code=401, detail="로그인이 필요하거나 세션이 유효하지 않습니다.", headers={"WWW-Authenticate": "Bearer"})
 
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
@@ -36,20 +36,12 @@ DroneId = Annotated[str, Path(pattern=r"\S", description="선택한 기체 ID")]
 async def get_dashboard(drone_id: str):
     return dashboard_service.get_dashboard(drone_id)
 
-#그래프 축 조회
-@router.get("/graph/", operation_id="API-xx", summary="drone status", 
-            status_code=status.HTTP_200_OK, response_model=GraphPoint,
-            responses={404: {"model":DashboardErrorResponse,
-                             "description": "Graph Axis not found"}},
-            openapi_extra={"x-requirement_ids": "user_dashboard_xx"})
-async def get_graph_axis(drone_id: str):
-    return dashboard_service.get_graph_axis(drone_id)
-
 # 탐지 그래프 데이터 조회
 @router.get("/graph/{drone_id}", operation_id="API-08", summary="dashboard", 
             status_code=status.HTTP_200_OK, response_model=GraphResponse,
-            openapi_extra={"model":DashboardErrorResponse,
-                           "x-requirement_ids": "user_dashboard_03"})
+            responses={404: {"model":DashboardErrorResponse,
+                             "description": "Graph not found"}},
+            openapi_extra={"x-requirement_ids": "user_dashboard_03"})
 async def get_graph(drone_id: DroneId):
     return dashboard_service.get_graph(drone_id)
 
