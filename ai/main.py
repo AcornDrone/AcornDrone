@@ -42,7 +42,7 @@ def main():
     
     
     
-    ## for ablation study with normalize
+    ## for ablation study with normalize !!!
     # normalize = transforms.Normalize(mean=[0.479293, 0.462307, 0.418472], std=[0.255433, 0.238714, 0.232585])
     # train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor(), normalize])
     # val_transform   = transforms.Compose([transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor(), normalize])
@@ -164,7 +164,7 @@ def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, 
         
         restore_loss = criterion_rec(restored_images, clean_images)
         class_loss   = criterion_cls(weather_logits, targets)
-        loss         = restore_loss + alpha * class_loss
+        loss         = restore_loss + alpha * class_loss   ####!!
         
         loss.backward()
         optimizer.step()

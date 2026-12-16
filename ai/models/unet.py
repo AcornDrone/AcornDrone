@@ -46,6 +46,8 @@ class UpBlock(nn.Module):
         
         return out
     
+    
+    
 class UNet(nn.Module):
     
     def __init__(self, in_channels, base):
@@ -90,7 +92,9 @@ class UNet(nn.Module):
 #     def __init__(self, in_channels, out_channels):
 #         super().__init(in_channels=in_channels, base=base)
 #         pass
-
+    
+    # def forward():
+        #return weather_logit
 
 
 

@@ -23,12 +23,12 @@ def main_args():
     
     parser.add_argument("--name", type=str, default="unet" ,choices=["hybrid", "prior", "deep", "phys", "unet"], help="/models/unet의 build_model()")
     parser.add_argument("--base", type=int, default=16, help="기본 채널 수 (클수록 큰 모델)")
-    
+    #==================================================================================================================
     parser.add_argument("-b","--batch_size", type=int, default=8, help="batch_size")
-    parser.add_argument("--epochs",          type=int, default=10,             help="Number of training epochs")
+    parser.add_argument("--epochs",          type=int, default=30,             help="Number of training epochs")
     parser.add_argument("--lr",              type=float, default=5e-4,          help="Initial learning rate")
     parser.add_argument("--alpha", type=float, default=0.1, help="class_loss rate")
-    
+    #==================================================================================================================
     
     
     # parser.add_argument("--momentum",        type=float, default=0.9,           help="SGD Momentum")
