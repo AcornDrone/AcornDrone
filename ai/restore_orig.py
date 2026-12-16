@@ -921,6 +921,8 @@ def test(args):
             f.write("weather,image,gen_ratio,conf_mean\n")
             for row in gen_rows:
                 f.write(f"{row[0]},{row[1]},{row[2]:.4f},{row[3]:.4f}\n")
+                
+                
     print(f"복원 이미지 R (YOLO 탐지용, 라벨·data.yaml 포함): {out_root / '[환경]' / split / 'images'}")
     print(f"표시용 D (생성 영역 빗금): {out_root / '[환경]' / split / 'display'}")
     print(f"비교 이미지 (입력 | 복원 R | 표시용 D | 원본): {out_root / 'compare'}")

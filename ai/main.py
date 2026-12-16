@@ -17,41 +17,6 @@ from utils.logger import setup_logger
 from utils.metrics import psnr,ssim
 from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
 
-def create_dummy_image():
-
-    image = Image.new("RGB", (512, 512), "white")
-    draw = ImageDraw.Draw(image)
-
-    for row in range(8):
-        for col in range(8):
-
-            x = col * 64
-            y = row * 64
-
-            color = (row * 30, col * 30, 150)
-
-            draw.rectangle(
-                (x, y, x + 63, y + 63),
-                fill=color,
-                outline="white"
-            )
-
-            draw.text(
-                (x + 20, y + 25),
-                f"{row},{col}",
-                fill="white"
-            )
-
-    # Clean Image
-    clean_image = image.copy()
-
-    # Dummy Fog Image
-    fog = Image.new("RGB", image.size, "white")
-    image = Image.blend(image, fog, alpha=0.4)
-
-    return image, clean_image
-
-
 def main():
     #----------------------------
     # 1. Device
