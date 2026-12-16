@@ -6,7 +6,9 @@ import yaml
 from PIL import Image
 import csv
 
-
+# ================================================================
+# Weather Dataset for UNet
+# ================================================================
 class WeatherDataset(Dataset):
     def __init__(self, root, orig, split, transform=None, pairs_csv="pairs.csv"):
         self.root = Path(root)
@@ -68,9 +70,48 @@ class WeatherDataset(Dataset):
                 f"root={self.root}, data.yaml 의 weather_names={weather_names} 를 확인하세요."
             )
         return samples
+    
+    
+# ================================================================
+# Restore Dataset for YOLO
+# ================================================================
+class RestoreDataset(WeatherDataset):
 
-class RestoreDataset(Dataset):
-    pass
+    def __getitem__(self, index):
+
+        image_path, clean_path, weather_label = self.samples[index]
+
+        # Weather Image
+        with Image.open(image_path) as img:
+            image = img.convert("RGB")
+
+        # Check Original Image Size
+        with Image.open(clean_path) as img:
+            if image.size != img.size:
+                raise ValueError(
+                    f"Image size mismatch: {image_path} / {clean_path}"
+                )
+
+        # Original YOLO Label
+        label_path = (
+            self.orig / self.split / "labels"
+            / clean_path.with_suffix(".txt").name
+        )
+
+        if not label_path.exists():
+            raise FileNotFoundError(f"Label not found: {label_path}")
+
+        # Transform
+        if self.transform is not None:
+            image = self.transform(image)
+
+        return (
+            image,
+            weather_label,
+            str(image_path),
+            str(clean_path),
+            str(label_path)
+        )
 
 
 if __name__ == "__main__":

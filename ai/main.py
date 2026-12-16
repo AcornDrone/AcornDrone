@@ -73,7 +73,7 @@ def main():
     #-----------------------------
     # 4. Load Model
     #-----------------------------
-    model = build_model(args.name, base=args.base)
+    model = build_model(args.name, base=args.base, num_classes=args.num_classes)
     model.to(device)
     logger.info(model)
     
@@ -107,29 +107,44 @@ def main():
     
         train_loss, train_psnr, train_acc       = train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, logger, args.alpha)
         val_loss,   val_psnr, val_ssim, val_acc = validate(val_loader, model, criterion_rec, criterion_cls, device, logger, args.alpha)
-                
-        logger.info(f"Train Loss: {train_loss:.4f} | " f"Train Acc : {train_acc:.2f} | " f"Train PSNR : {train_psnr:.2f}")
-        logger.info(f"Val Loss  : {val_loss  :.4f} | " f"Val Acc   : {val_acc  :.2f} | " f"Val PSNR   : {val_psnr  :.2f} | " f"Val SSIM   : {val_ssim:.2f}")
-                    
+        
+        train_log = (f"Train Loss : {train_loss:.4f} | "f"PSNR : {train_psnr:.2f}")
+        val_log = (f"Val Loss : {val_loss:.4f} | "f"PSNR : {val_psnr:.2f} | "f"SSIM : {val_ssim:.4f}")
+
+        if train_acc is not None:
+            train_log += f" | Acc : {train_acc:.2f}%"
+
+        if val_acc is not None:
+            val_log += f" | Acc : {val_acc:.2f}%"
+
+        logger.info(train_log)
+        logger.info(val_log)
+        
         
         #-----------------------------
         # 7. Save checkpoint
         #-----------------------------
         is_best = val_psnr > best_psnr
-        
         if is_best:
             best_psnr = val_psnr
-            logger.info(
-            f"Best Model | Epoch : {epoch + 1} | "
-            f"PSNR : {best_psnr:.2f} | "
-            f"SSIM : {val_ssim:.4f} | "
-            f"Acc  : {val_acc:.2f}%"
-        )
+
+            log = (
+                f"Best Model | Epoch : {epoch + 1} | "
+                f"PSNR : {best_psnr:.2f} | "
+                f"SSIM : {val_ssim:.4f}"
+            )
+
+            if val_acc is not None:
+                log += f" | Acc : {val_acc:.2f}%"
+
+            logger.info(log)
+        
         save_checkpoint({
                 "epoch"      : epoch + 1,
                 "model_name" : args.name,
                 "base"       : args.base,
                 "alpha"      : args.alpha,
+                "num_classes": args.num_classes,
                 "model"      : model.state_dict(),
                 "optimizer"  : optimizer.state_dict(),
                 "best_psnr"  : best_psnr,
@@ -140,6 +155,32 @@ def main():
                 }, is_best, args.save_path)
     
     logger.info(f"Final PSNR: {best_psnr}")   
+
+# ================================================================
+# Forward / Loss
+# ================================================================
+def compute_loss(model, images, clean_images, targets, criterion_rec, criterion_cls, alpha):
+
+    # Forward
+    restored_images, m = model(images)
+
+    # Restoration Loss
+    restore_loss = criterion_rec(restored_images, clean_images)
+
+    loss           = restore_loss
+    class_loss     = None
+    weather_logits = None
+
+    # Classification Loss
+    if hasattr(model, "classification_head"):
+
+        weather_logits = model.classification_head(m)
+        class_loss     = criterion_cls(weather_logits, targets)
+
+        loss = restore_loss + alpha * class_loss
+
+    return restored_images, weather_logits, restore_loss, class_loss, loss
+
 
 def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, logger, alpha):
     # Dropout, BatchNorm 등을 train mode로 설정
@@ -160,43 +201,49 @@ def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, 
         optimizer.zero_grad()
         
         # Forward
-        restored_images, weather_logits = model(images) #shape:
+        restored_images, weather_logits, restore_loss, class_loss, loss = compute_loss(
+            model, images, clean_images, targets, criterion_rec, criterion_cls, alpha)
         
-        restore_loss = criterion_rec(restored_images, clean_images)
-        class_loss   = criterion_cls(weather_logits, targets)
-        loss         = restore_loss + alpha * class_loss   ####!!
         
         loss.backward()
         optimizer.step()
         
         with torch.no_grad():
-            _, predicted = weather_logits.max(1)
-        
-            batch_size    = targets.size(0)
-            batch_correct = predicted.eq(targets).sum().item()
-            batch_psnr    = sum(psnr(restored_images, clean_images)) 
             
-            total_loss += (loss.item() * batch_size)
+            batch_size = images.size(0)
+            batch_psnr = sum(psnr(restored_images, clean_images))
+
+            total_loss += loss.item() * batch_size
             total_psnr += batch_psnr
-            correct    += batch_correct
             total      += batch_size
+
+            if weather_logits is not None:
+                predicted     = weather_logits.argmax(dim=1)
+                batch_correct = predicted.eq(targets).sum().item()
+                batch_acc     = 100.0 * batch_correct / batch_size
+
+                correct += batch_correct
+
+        batch_psnr = batch_psnr / batch_size
         
-        batch_psnr = batch_psnr / batch_size    
-        batch_acc  = (100.0 * batch_correct / batch_size)
-        
-        
-        logger.info(
+        log = (
             f"Train Batch [{batch_idx + 1}/{len(train_loader)}] | "
             f"Total Loss : {loss.item():.4f} | "
             f"Restore Loss : {restore_loss.item():.4f} | "
-            f"Class Loss : {class_loss.item():.4f} | "
-            f"PSNR : {batch_psnr:.2f} | "
-            f"Acc : {batch_acc:.2f}"
+            f"PSNR : {batch_psnr:.2f}"
+        )
+
+        if class_loss is not None:
+            log += (
+                f" | Class Loss : {class_loss.item():.4f}"
+                f" | Acc : {batch_acc:.2f}%"
             )
+
+        logger.info(log)
         
     average_loss = total_loss / total
     average_psnr = total_psnr / total
-    accuracy     = 100.0 * correct / total
+    accuracy = 100.0 * correct / total if hasattr(model, "classification_head") else None
     
     return average_loss, average_psnr, accuracy
 
@@ -221,45 +268,51 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
             clean_images = clean_images.to(device, non_blocking=True)
             targets      = targets.to(device, non_blocking=True)
             
-            # Forward
-            restored_images, weather_logits = model(images)
+            # Forward / Loss
+            restored_images, weather_logits, restore_loss, class_loss, loss = compute_loss(
+                model, images, clean_images, targets,criterion_rec, criterion_cls, alpha)
             
-            restore_loss = criterion_rec(restored_images, clean_images)
-            class_loss   = criterion_cls(weather_logits, targets)
-            loss         = restore_loss + alpha * class_loss 
-            
-            _, predicted = weather_logits.max(1)
-            
-            batch_size = targets.size(0)
-            batch_correct = predicted.eq(targets).sum().item()
-            batch_psnr    = sum(psnr(restored_images, clean_images))
-            batch_ssim    = sum(ssim(restored_images, clean_images))
-                        
+            # Metrics
+            batch_size = images.size(0)
+            batch_psnr = sum(psnr(restored_images, clean_images))
+            batch_ssim = sum(ssim(restored_images, clean_images))
+
             total_loss += loss.item() * batch_size
             total_psnr += batch_psnr
             total_ssim += batch_ssim
             total      += batch_size
-            correct    += batch_correct
-            
+
+            if weather_logits is not None:
+                predicted     = weather_logits.argmax(dim=1)
+                batch_correct = predicted.eq(targets).sum().item()
+                batch_acc     = 100.0 * batch_correct / batch_size
+
+                correct += batch_correct
+
             batch_psnr = batch_psnr / batch_size
             batch_ssim = batch_ssim / batch_size
-            batch_acc = (100.0 * batch_correct / batch_size)
             
-            
-            logger.info(
-                f"Val Batch [{batch_idx+1}/{len(val_loader)}] | "
+            log = (
+                f"Val Batch [{batch_idx + 1}/{len(val_loader)}] | "
                 f"Total Loss : {loss.item():.4f} | "
                 f"Restore Loss : {restore_loss.item():.4f} | "
-                f"Class Loss : {class_loss.item():.4f} | "
                 f"PSNR : {batch_psnr:.2f} | "
-                f"SSIM : {batch_ssim:.2f} | "
-                f"Acc : {batch_acc:.2f}"
-                    )
+                f"SSIM : {batch_ssim:.4f}"
+            )
+
+            if class_loss is not None:
+                log += (
+                    f" | Class Loss : {class_loss.item():.4f}"
+                    f" | Acc : {batch_acc:.2f}%"
+                )
+
+            logger.info(log)
+            
             
     average_loss = total_loss / total
     average_psnr = total_psnr / total
     average_ssim = total_ssim / total
-    accuracy = (100.0 * correct / total)
+    accuracy = 100.0 * correct / total if hasattr(model, "classification_head") else None
         
     return average_loss, average_psnr, average_ssim, accuracy
 
@@ -273,10 +326,15 @@ def restore(model, images, device):
 
     images = images.to(device)
 
-    restored_images, weather_logits = model(images)
+    restored_images, m = model(images)
 
-    weather_labels = weather_logits.argmax(dim=1)
+    weather_labels = None
+
+    if hasattr(model, "classification_head"):
+        weather_logits = model.classification_head(m)
+        weather_labels = weather_logits.argmax(dim=1)
 
     return restored_images, weather_labels
+
 if __name__ == "__main__":
     main()

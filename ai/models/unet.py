@@ -2,12 +2,24 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from classification_head import ClassificationHead
 
-# F.maxpool2d()->nn.MaxPool2d()
-#!!
-WEATHERS = ["dark", "dust", "fog", "rain"]
+WEATHERS = ["clean", "dark", "dust", "fog", "rain"]
 
+
+class ClassificationHead(nn.Sequential):
+    def __init__(self, in_channels, num_classes):
+        super().__init__()
+        self.avgpool = nn.AdaptiveAvgPool2d(1)
+        self.flatten = nn.Flatten(1)
+        self.fc = nn.Linear(in_channels, num_classes)
+        
+    def forward(self, x):
+        out = self.avgpool(x)
+        out = self.flatten(out)
+        out = self.fc(out)
+        
+        return out    
+    
 class ConvBlock(nn.Module):
     def __init__(self, in_channels, out_channels):
         super().__init__()
@@ -78,24 +90,34 @@ class UNet(nn.Module):
         d1 = self.dec1(d2, e1)
         
         return d1
-        
+    
     def forward(self, x):
         e1, e2, e3, m = self.encode(x)
+        
         features = self.decode(e1, e2, e3, m)
         
         residual = self.out(features)
-        restored_images = torch.clamp(x + residual, 0, 1)
         
-        return restored_images
+        restored_images = torch.clamp(x + residual, 0, 1)
 
-# class MultiHeadUNet(UNet):
-#     def __init__(self, in_channels, out_channels):
-#         super().__init(in_channels=in_channels, base=base)
-#         pass
+        return restored_images, m
+        
+
+class MultiHeadUNet(UNet):
+    def __init__(self, in_channels=3, base=16, num_classes=5):
+        super().__init__(in_channels=in_channels, base=base)
+        self.classification_head = ClassificationHead(in_channels=base * 8, num_classes=num_classes)
+        
+
+
+def build_model(name, base=16, num_classes=5):
+    if name == "unet":
+        
+        return UNet(in_channels=3, base=base)
+    if name == "multihead_unet":
+        return MultiHeadUNet(in_channels=3, base=base, num_classes=num_classes)
     
-    # def forward():
-        #return weather_logit
-
+    raise ValueError(f"Unknown model: {name}")
 
 
 
@@ -276,31 +298,31 @@ class PhysRestore(nn.Module):
         return out
 
 
-def build_model(name, base):
-    if name == "hybrid":
-        return HybridRestore(base)
-    if name == "prior":
-        return PriorOnly()
-    if name == "deep":
-        return DeepRestore(base)
-    if name == "phys":
-        return PhysRestore(base)
-    if name == "unet":
-        return UNet(base)
+# def build_model(name, base):
+#     if name == "hybrid":
+#         return HybridRestore(base)
+#     if name == "prior":
+#         return PriorOnly()
+#     if name == "deep":
+#         return DeepRestore(base)
+#     if name == "phys":
+#         return PhysRestore(base)
+#     if name == "unet":
+#         return UNet(base)
 
 def test_unet(device, images, clean_images):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         
     model = UNet(in_channels=3, base=16)
     model.to(device)
     
     print(model)
     
-    images = torch.rand(8,3,224,224, device=device)
-    clean_images = torch.rand(8,3,224,224, device=device)
+    # images = torch.rand(8,3,224,224, device=device)
+    # clean_images = torch.rand(8,3,224,224, device=device)
     
     
-    restored_images = model(images)
+    restored_images, _ = model(images)
     
     criterion = nn.L1Loss()
     loss = criterion(restored_images, clean_images)
@@ -314,10 +336,61 @@ def test_unet(device, images, clean_images):
     total_params = sum(p.numel() for p in model.parameters())
 
     print(f"Total Parameters : {total_params:,}")
+    
+
+def test_multihead_unet(device, images, clean_images, targets):
+            
+    model = MultiHeadUNet(in_channels=3, base=16, num_classes=5)
+    model.to(device)
+    
+    print(model)
+    
+    # images = torch.rand(8,3,224,224, device=device)
+    # clean_images = torch.rand(8,3,224,224, device=device)
+    
+    
+    restored_images, m = model(images)
+    
+    weather_logits = model.classification_head(m)
+    
+    criterion_rec = nn.L1Loss()
+    criterion_cls = nn.CrossEntropyLoss()
+    
+    restore_loss = criterion_rec(restored_images, clean_images)
+    class_loss = criterion_cls(weather_logits, targets)
+    
+    loss = restore_loss + 0.1 * class_loss
+    
+    loss.backward()
+    
+    assert images.shape == restored_images.shape
+    assert weather_logits.shape == (images.size(0), 5)
+
+    assert restored_images.min() >= 0
+    assert restored_images.max() <= 1
+
+    # Check Gradient
+    assert model.enc1.body[0].weight.grad is not None
+    assert model.out.weight.grad is not None
+    assert model.classification_head.fc.weight.grad is not None
+    
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"Input Image     : {images.shape}")
+    print(f"Restored Image  : {restored_images.shape}")
+    print(f"Weather Logits  : {weather_logits.shape}")
+    print(f"Weather Labels  : {targets.shape}")
+
+    print(f"Restore Loss    : {restore_loss.item():.4f}")
+    print(f"Class Loss      : {class_loss.item():.4f}")
+    print(f"Total Loss      : {loss.item():.4f}")
+
+    print(f"Total Parameters: {total_params:,}")
 
 if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    images = torch.rand(8,3,224,244, device=device)
-    clean_images = torch.rand(8,3,224,244, device=device)
+    images = torch.rand(8,3,224,224, device=device)
+    clean_images = torch.rand(8,3,224,224, device=device)
+    targets = torch.randint(0,5,(8,), device=device)
     
-    test_unet(device, images, clean_images)
+    # test_unet(device, images, clean_images)
+    test_multihead_unet(device, images, clean_images, targets)
