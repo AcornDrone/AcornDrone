@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from torchvision import transforms
+from torchvision.transforms import v2 as transforms
 
 
 from args import main_args
@@ -14,7 +14,44 @@ from utils import WeatherDataset
 from utils.metrics import psnr,ssim
 from models import *
 
+
+
 from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
+
+def create_dummy_image():
+
+    image = Image.new("RGB", (512, 512), "white")
+    draw = ImageDraw.Draw(image)
+
+    for row in range(8):
+        for col in range(8):
+
+            x = col * 64
+            y = row * 64
+
+            color = (row * 30, col * 30, 150)
+
+            draw.rectangle(
+                (x, y, x + 63, y + 63),
+                fill=color,
+                outline="white"
+            )
+
+            draw.text(
+                (x + 20, y + 25),
+                f"{row},{col}",
+                fill="white"
+            )
+
+    # Clean Image
+    clean_image = image.copy()
+
+    # Dummy Fog Image
+    fog = Image.new("RGB", image.size, "white")
+    image = Image.blend(image, fog, alpha=0.4)
+
+    return image, clean_image
+
 
 def main():
     #----------------------------
@@ -38,14 +75,26 @@ def main():
     #-----------------------------
     data_dir = Path(__file__).resolve().parent / args.data_dir
     orig_dir = Path(__file__).resolve().parent / args.orig_dir
+    
+    
+    
     ## for ablation study with normalize
     # normalize = transforms.Normalize(mean=[0.479293, 0.462307, 0.418472], std=[0.255433, 0.238714, 0.232585])
     # train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor(), normalize])
     # val_transform   = transforms.Compose([transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor(), normalize])
     
-    train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor()])
-    val_transform   = transforms.Compose([transforms.Resize(256), transforms.CenterCrop(224), transforms.ToTensor()])
-            
+    
+    train_transform = transforms.Compose([transforms.ToImage(),
+                                          transforms.RandomCrop(224, pad_if_needed=True), 
+                                          transforms.RandomHorizontalFlip(),
+                                          transforms.RandomVerticalFlip(), 
+                                          transforms.ToDtype(torch.float32, scale=True)])
+    val_transform   = transforms.Compose([transforms.ToImage(),
+                                          transforms.Resize((224,224)),
+                                          transforms.ToDtype(torch.float32, scale=True)])
+    
+    
+           
     train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
     val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
     test_dataset  = WeatherDataset(root=data_dir, orig = orig_dir, split="test",  transform=val_transform)
@@ -57,12 +106,7 @@ def main():
     val_loader   = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
     test_loader  = DataLoader(test_dataset,  batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
     
-    images, clean_images, weather_labels = next(iter(train_loader))
-    print(images.shape)
-    print(clean_images.shape)
-    print(weather_labels.shape)
-    print(weather_labels)
-    
+    assert 1==2
     #-----------------------------
     # 4. Load Model
     #-----------------------------
