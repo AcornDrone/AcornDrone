@@ -4,18 +4,17 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
+
 from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 
 
 from args import main_args
-from utils.logger import setup_logger
-from utils import WeatherDataset
-from utils.metrics import psnr,ssim
 from models import *
 
-
-
+from utils import WeatherDataset
+from utils.logger import setup_logger
+from utils.metrics import psnr,ssim
 from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
 
 def create_dummy_image():
@@ -106,7 +105,6 @@ def main():
     val_loader   = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
     test_loader  = DataLoader(test_dataset,  batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
     
-    assert 1==2
     #-----------------------------
     # 4. Load Model
     #-----------------------------
@@ -117,21 +115,14 @@ def main():
     #-----------------------------
     # 5. Criterion / Optimizer
     #-----------------------------
-    # criterion = nn.CrossEntropyLoss() # loss 변경필요!!
-    criterion = nn.L1Loss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
-    
     criterion_rec = nn.L1Loss()
     criterion_cls = nn.CrossEntropyLoss()
     
-    
-    
-    
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     
     # Pretrained / Resume checkpoint
     start_epoch = 0
-    best_acc = 0.0
-    
+    best_psnr = float("-inf")
     
     if args.resume:
         start_epoch, best_psnr = resume_checkpoint(model, optimizer, args.resume, device)
@@ -149,124 +140,178 @@ def main():
     for epoch in range(start_epoch, args.epochs):
         logger.info(f"\nEpoch[{epoch+1}/{args.epochs}]")
     
-        # train_loss, train_acc = train(train_loader, model, criterion, optimizer, device, logger)
-        # val_loss,   val_acc   = validate(val_loader, model, criterion, device, logger)
-        train_loss, train_psnr = train(train_loader, model, criterion, optimizer, device, logger)
-        val_loss,   val_psnr   = validate(val_loader, model, criterion, device, logger)
+        train_loss, train_psnr, train_acc       = train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, logger, args.alpha)
+        val_loss,   val_psnr, val_ssim, val_acc = validate(val_loader, model, criterion_rec, criterion_cls, device, logger, args.alpha)
                 
-        logger.info(f"Train Loss: {train_loss:4f} | " f"Train PSNR : {train_psnr:.2f}")# f"Train Acc : {train_acc:.2f}")
-        logger.info(f"Val Loss  : {val_loss:4f} | " f"Val PSNR   : {val_psnr:.2f}")
-                    # f"Val Acc   : {val_acc:.2f}")
+        logger.info(f"Train Loss: {train_loss:.4f} | " f"Train Acc : {train_acc:.2f} | " f"Train PSNR : {train_psnr:.2f}")
+        logger.info(f"Val Loss  : {val_loss  :.4f} | " f"Val Acc   : {val_acc  :.2f} | " f"Val PSNR   : {val_psnr  :.2f} | " f"Val SSIM   : {val_ssim:.2f}")
+                    
         
         #-----------------------------
         # 7. Save checkpoint
         #-----------------------------
-        # is_best = val_acc > best_acc
         is_best = val_psnr > best_psnr
         
         if is_best:
-            # best_acc = val_acc
             best_psnr = val_psnr
-            logger.info(f"Best model | Epoch: {epoch + 1} | Acc: {best_acc}")
-        
+            logger.info(
+            f"Best Model | Epoch : {epoch + 1} | "
+            f"PSNR : {best_psnr:.2f} | "
+            f"SSIM : {val_ssim:.4f} | "
+            f"Acc  : {val_acc:.2f}%"
+        )
         save_checkpoint({
-                "epoch"     : epoch + 1,
-                "model_name": args.name,
-                "base"      : args.base,
-                "model"     : model.state_dict(),
-                "optimizer" : optimizer.state_dict(),
-                "best_psnr" : best_psnr,
-                "psnr"      : val_psnr
-                }, is_best, args.save_path)            # "best_acc" : best_acc
+                "epoch"      : epoch + 1,
+                "model_name" : args.name,
+                "base"       : args.base,
+                "alpha"      : args.alpha,
+                "model"      : model.state_dict(),
+                "optimizer"  : optimizer.state_dict(),
+                "best_psnr"  : best_psnr,
+                "psnr"       : val_psnr,
+                "ssim"       : val_ssim,
+                "acc"        : val_acc,
+                "loss"       : val_loss
+                }, is_best, args.save_path)
     
-    logger.info(f"Final Acc: {best_acc}")   
+    logger.info(f"Final PSNR: {best_psnr}")   
 
-def train(train_loader, model, criterion, optimizer, device, logger):
-    
+def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, logger, alpha):
     # Dropout, BatchNorm 등을 train mode로 설정
     model.train()
     
     total_loss = 0.0
-    correct = 0
-    total = 0
+    total_psnr = 0.0
+    correct    = 0
+    total      = 0
     
     for batch_idx, (images, clean_images, targets) in enumerate(train_loader):
         # data를 gpu로 이동
-        images  = images.to(device, non_blocking=True)
+        images       = images.to(device, non_blocking=True)
         clean_images = clean_images.to(device, non_blocking=True)
-        targets = targets.to(device, non_blocking=True)
+        targets      = targets.to(device, non_blocking=True)
 
         # 이전 iteration의 gradient 제거
         optimizer.zero_grad()
         
         # Forward
-        outputs = model(images) #shape: [batch_size,1000]
-        loss = criterion(outputs, targets)
+        restored_images, weather_logits = model(images) #shape:
+        
+        restore_loss = criterion_rec(restored_images, clean_images)
+        class_loss   = criterion_cls(weather_logits, targets)
+        loss         = restore_loss + alpha * class_loss
+        
         loss.backward()
         optimizer.step()
-        _, predicted = outputs.max(1)
-    
-        batch_size = targets.size(0)
-        batch_correct = predicted.eq(targets).sum().item()
         
-        total_loss += (loss.item()*images.size(0))
-        total      += batch_size
-        correct    += batch_correct
-
-        batch_acc = (100.0 * batch_correct / batch_size)
+        with torch.no_grad():
+            _, predicted = weather_logits.max(1)
+        
+            batch_size    = targets.size(0)
+            batch_correct = predicted.eq(targets).sum().item()
+            batch_psnr    = sum(psnr(restored_images, clean_images)) 
+            
+            total_loss += (loss.item() * batch_size)
+            total_psnr += batch_psnr
+            correct    += batch_correct
+            total      += batch_size
+        
+        batch_psnr = batch_psnr / batch_size    
+        batch_acc  = (100.0 * batch_correct / batch_size)
+        
+        
         logger.info(
             f"Train Batch [{batch_idx + 1}/{len(train_loader)}] | "
-            f"Loss : {loss.item():.4f} | "
+            f"Total Loss : {loss.item():.4f} | "
+            f"Restore Loss : {restore_loss.item():.4f} | "
+            f"Class Loss : {class_loss.item():.4f} | "
+            f"PSNR : {batch_psnr:.2f} | "
             f"Acc : {batch_acc:.2f}"
-        )
+            )
+        
     average_loss = total_loss / total
-    accuracy = (100.0 * correct / total)
+    average_psnr = total_psnr / total
+    accuracy     = 100.0 * correct / total
     
-    return average_loss, accuracy
+    return average_loss, average_psnr, accuracy
 
 # ================================================================
 # Validation
 # ================================================================
-def validate(val_loader, model, criterion, device, logger):
-    # Dropout, BatchNorm 등을 train mode로 설정
+def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, alpha):
+    # Dropout, BatchNorm 등을 eval mode로 설정
     model.eval()
     
     total_loss = 0.0
-    correct = 0
-    total = 0
+    total_psnr = 0.0
+    total_ssim = 0.0
+    correct    = 0
+    total      = 0
     
     #validation에서는 gradient가 필요없음
     with torch.no_grad():
-        for batch_idx, (images, targets) in enumerate(val_loader):
+        for batch_idx, (images, clean_images, targets) in enumerate(val_loader):
             # data를 gpu로 이동
-            images  = images.to(device, non_blocking=True)
-            targets = targets.to(device, non_blocking=True)
+            images       = images.to(device, non_blocking=True)
+            clean_images = clean_images.to(device, non_blocking=True)
+            targets      = targets.to(device, non_blocking=True)
             
             # Forward
-            outputs = model(images)
-            loss = criterion(outputs, targets)
-            _, predicted = outputs.max(1)
+            restored_images, weather_logits = model(images)
+            
+            restore_loss = criterion_rec(restored_images, clean_images)
+            class_loss   = criterion_cls(weather_logits, targets)
+            loss         = restore_loss + alpha * class_loss 
+            
+            _, predicted = weather_logits.max(1)
             
             batch_size = targets.size(0)
             batch_correct = predicted.eq(targets).sum().item()
+            batch_psnr    = sum(psnr(restored_images, clean_images))
+            batch_ssim    = sum(ssim(restored_images, clean_images))
                         
-            total_loss += (loss.item()*images.size(0))
+            total_loss += loss.item() * batch_size
+            total_psnr += batch_psnr
+            total_ssim += batch_ssim
             total      += batch_size
             correct    += batch_correct
             
+            batch_psnr = batch_psnr / batch_size
+            batch_ssim = batch_ssim / batch_size
             batch_acc = (100.0 * batch_correct / batch_size)
+            
             
             logger.info(
                 f"Val Batch [{batch_idx+1}/{len(val_loader)}] | "
-                f"Loss: {loss.item():.4f} | "
+                f"Total Loss : {loss.item():.4f} | "
+                f"Restore Loss : {restore_loss.item():.4f} | "
+                f"Class Loss : {class_loss.item():.4f} | "
+                f"PSNR : {batch_psnr:.2f} | "
+                f"SSIM : {batch_ssim:.2f} | "
                 f"Acc : {batch_acc:.2f}"
                     )
             
     average_loss = total_loss / total
+    average_psnr = total_psnr / total
+    average_ssim = total_ssim / total
     accuracy = (100.0 * correct / total)
         
-    return average_loss, accuracy
+    return average_loss, average_psnr, average_ssim, accuracy
 
-    
+# ================================================================
+# Restore
+# ================================================================
+@torch.no_grad()
+def restore(model, images, device):
+
+    model.eval()
+
+    images = images.to(device)
+
+    restored_images, weather_logits = model(images)
+
+    weather_labels = weather_logits.argmax(dim=1)
+
+    return restored_images, weather_labels
 if __name__ == "__main__":
     main()

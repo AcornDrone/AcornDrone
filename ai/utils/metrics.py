@@ -2,10 +2,6 @@ import cv2
 import torch
 import torch.nn.functional as F
 
-
-
-#!!
-
 def psnr(pred, target):
     # 입력 = 정답인 경우 무한대로 튀지 않게 50dB 상한
     mse = F.mse_loss(pred, target, reduction="none").mean(dim=(1, 2, 3))
