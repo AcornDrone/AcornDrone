@@ -54,9 +54,9 @@ def main():
     data_dir =  root / args.data_dir
     orig_dir = root / args.orig_dir
     
-    test_transform   = transforms.Compose([transforms.ToImage(),transforms.Resize((224,224)),transforms.ToDtype(torch.float32, scale=True)])
+    test_transform   = transforms.Compose([transforms.ToImage(),transforms.ToDtype(torch.float32, scale=True)])
     test_dataset  = WeatherDataset(root=data_dir, orig = orig_dir, split="test",  transform=test_transform)
-    test_loader  = DataLoader(test_dataset,  batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
+    test_loader  = DataLoader(test_dataset,  batch_size=1, shuffle=False, num_workers = args.workers, pin_memory=False)
     
     # 3. model
     model = build_model(name=checkpoint["model_name"], base=checkpoint["base"], num_classes=checkpoint["num_classes"])

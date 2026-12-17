@@ -5,7 +5,7 @@ from datetime import datetime
 import numpy as np
 import torch
 import torch.nn as nn
-
+import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 
@@ -66,7 +66,6 @@ def main():
                                           transforms.RandomVerticalFlip(), 
                                           transforms.ToDtype(torch.float32, scale=True)])
     val_transform   = transforms.Compose([transforms.ToImage(),
-                                          transforms.Resize((224,224)),
                                           transforms.ToDtype(torch.float32, scale=True)])
     
     
@@ -78,7 +77,7 @@ def main():
     # 3. Data Loader
     #-----------------------------
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True,  num_workers = args.workers, pin_memory=False)
-    val_loader   = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
+    val_loader   = DataLoader(val_dataset,   batch_size=1, shuffle=False, num_workers = args.workers, pin_memory=False)
     
     #-----------------------------
     # 4. Load Model
@@ -186,10 +185,12 @@ def main():
 # Forward / Loss
 # ================================================================
 def compute_loss(model, images, clean_images, targets, criterion_rec, criterion_cls, alpha):
-
+    h, w = images.shape[-2:]
+    x = F.pad(images, (0, -w % 8, 0, -h % 8),
+          mode="replicate")
     # Forward
-    restored_images, m = model(images)
-
+    restored_images, m = model(x)
+    restored_images = restored_images[..., :h, :w]
     # Restoration Loss
     restore_loss = criterion_rec(restored_images, clean_images)
 
@@ -321,7 +322,8 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
                 
                 if report is not None:
                     report.update(targets.tolist(), predicted.tolist(), psnr_values, ssim_values)
-
+                
+                        
             batch_psnr = batch_psnr / batch_size
             batch_ssim = batch_ssim / batch_size
             
