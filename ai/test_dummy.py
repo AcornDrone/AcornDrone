@@ -123,7 +123,7 @@ def check_model(name, loader, device):
         assert val_acc is None
         assert labels is None
 
-    print(f"[PASS] {name} | shape={tuple(restored.shape)} | labels={labels}")
+    print(f"[PASS] {name} | shape={tuple(restored_images.shape)} | labels={labels}")
 
 
 # ================================================================

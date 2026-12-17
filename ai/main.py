@@ -1,5 +1,6 @@
 import random
 from pathlib import Path
+from datetime import datetime
 
 import numpy as np
 import torch
@@ -12,10 +13,13 @@ from torchvision.transforms import v2 as transforms
 from args import main_args
 from models import *
 
+
 from utils import WeatherDataset
 from utils.logger import setup_logger
 from utils.metrics import psnr,ssim
 from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
+from utils.weather_report import WeatherReport, weather_names
+
 
 def main():
     #----------------------------
@@ -23,7 +27,17 @@ def main():
     #----------------------------
     parser = main_args()
     args = parser.parse_args()
-    logger = setup_logger(args.save_path)
+    
+    root = Path(__file__).resolve().parent
+    run = datetime.now().strftime("multihead_unet_%Y%m%d_%H%M%S_%f")
+    
+    checkpoint_dir = root / args.save_path / run
+    results = root / "results" / run
+    checkpoint_dir.mkdir(parents=True, exist_ok=False)
+    results.mkdir(parents=True, exist_ok=False)
+    
+    logger = setup_logger(str(results))
+    logger.info(f"Checkpoints: {checkpoint_dir} | Results: {results}")
     logger.info(args)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -37,10 +51,8 @@ def main():
     #-----------------------------
     # 2. Data Processing
     #-----------------------------
-    data_dir = Path(__file__).resolve().parent / args.data_dir
-    orig_dir = Path(__file__).resolve().parent / args.orig_dir
-    
-    
+    data_dir = root / args.data_dir
+    orig_dir = root / args.orig_dir
     
     ## for ablation study with normalize !!!
     # normalize = transforms.Normalize(mean=[0.479293, 0.462307, 0.418472], std=[0.255433, 0.238714, 0.232585])
@@ -58,17 +70,15 @@ def main():
                                           transforms.ToDtype(torch.float32, scale=True)])
     
     
-           
+    names = weather_names(data_dir, args.num_classes)
     train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
     val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
-    test_dataset  = WeatherDataset(root=data_dir, orig = orig_dir, split="test",  transform=val_transform)
     
     #-----------------------------
     # 3. Data Loader
     #-----------------------------
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True,  num_workers = args.workers, pin_memory=False)
     val_loader   = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
-    test_loader  = DataLoader(test_dataset,  batch_size=args.batch_size, shuffle=False, num_workers = args.workers, pin_memory=False)
     
     #-----------------------------
     # 4. Load Model
@@ -89,6 +99,14 @@ def main():
     start_epoch = 0
     best_psnr = float("-inf")
     
+    # previous를 왜 하는거지?
+    if args.resume or args.pretrained:
+            previous = torch.load(args.resume or args.pretrained, map_location="cpu", weights_only=True)
+            if "weather_names" not in previous:
+                logger.warning("Legacy checkpoint: verify label order manually")
+            elif previous["weather_names"] != names:
+                raise ValueError("Checkpoint weather label order mismatch")
+            del previous
     if args.resume:
         start_epoch, best_psnr = resume_checkpoint(model, optimizer, args.resume, device)
         logger.info(f"Checkpoint loaded: {args.resume}")
@@ -104,9 +122,14 @@ def main():
     #-----------------------------
     for epoch in range(start_epoch, args.epochs):
         logger.info(f"\nEpoch[{epoch+1}/{args.epochs}]")
-    
+
         train_loss, train_psnr, train_acc       = train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, logger, args.alpha)
-        val_loss,   val_psnr, val_ssim, val_acc = validate(val_loader, model, criterion_rec, criterion_cls, device, logger, args.alpha)
+        report = WeatherReport(names)
+        val_loss,   val_psnr, val_ssim, val_acc = validate(val_loader, model, criterion_rec, criterion_cls, device, logger, args.alpha, report=report)
+        metrics = report.save(
+            results / "val" / f"epoch_{epoch+1:03d}", run=run, epoch=epoch+1,
+            model=args.name, loss=val_loss, psnr=val_psnr, ssim=val_ssim, accuracy=val_acc)
+        logger.info(f"Val Macro F1: {metrics['macro_f1']:.4f}")
         
         train_log = (f"Train Loss : {train_loss:.4f} | "f"PSNR : {train_psnr:.2f}")
         val_log = (f"Val Loss : {val_loss:.4f} | "f"PSNR : {val_psnr:.2f} | "f"SSIM : {val_ssim:.4f}")
@@ -140,19 +163,22 @@ def main():
             logger.info(log)
         
         save_checkpoint({
-                "epoch"      : epoch + 1,
-                "model_name" : args.name,
-                "base"       : args.base,
-                "alpha"      : args.alpha,
-                "num_classes": args.num_classes,
-                "model"      : model.state_dict(),
-                "optimizer"  : optimizer.state_dict(),
-                "best_psnr"  : best_psnr,
-                "psnr"       : val_psnr,
-                "ssim"       : val_ssim,
-                "acc"        : val_acc,
-                "loss"       : val_loss
-                }, is_best, args.save_path)
+                "epoch"        : epoch + 1,
+                "model_name"   : args.name,
+                "run_id"       : run,
+                "weather_names": names,
+                "base"         : args.base,
+                "alpha"        : args.alpha,
+                "num_classes"  : args.num_classes,
+                "model"        : model.state_dict(),
+                "optimizer"    : optimizer.state_dict(),
+                "best_psnr"    : best_psnr,
+                "psnr"         : val_psnr,
+                "ssim"         : val_ssim,
+                "acc"          : val_acc,
+                "macro_f1"     : metrics["macro_f1"],
+                "loss"         : val_loss
+                }, is_best, checkpoint_dir)
     
     logger.info(f"Final PSNR: {best_psnr}")   
 
@@ -250,7 +276,7 @@ def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, 
 # ================================================================
 # Validation
 # ================================================================
-def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, alpha):
+def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, alpha, report=None):
     # Dropout, BatchNorm 등을 eval mode로 설정
     model.eval()
     
@@ -274,8 +300,12 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
             
             # Metrics
             batch_size = images.size(0)
-            batch_psnr = sum(psnr(restored_images, clean_images))
-            batch_ssim = sum(ssim(restored_images, clean_images))
+            
+            psnr_values = psnr(restored_images, clean_images)
+            ssim_values = ssim(restored_images, clean_images)
+            
+            batch_psnr = sum(psnr_values)
+            batch_ssim = sum(ssim_values)
 
             total_loss += loss.item() * batch_size
             total_psnr += batch_psnr
@@ -288,6 +318,9 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
                 batch_acc     = 100.0 * batch_correct / batch_size
 
                 correct += batch_correct
+                
+                if report is not None:
+                    report.update(targets.tolist(), predicted.tolist(), psnr_values, ssim_values)
 
             batch_psnr = batch_psnr / batch_size
             batch_ssim = batch_ssim / batch_size

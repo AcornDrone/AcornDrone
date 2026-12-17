@@ -296,19 +296,7 @@ class PhysRestore(nn.Module):
         if return_parts:
             return out, {"t": t, "A": A, "S": S, "physics": j}
         return out
-
-
-# def build_model(name, base):
-#     if name == "hybrid":
-#         return HybridRestore(base)
-#     if name == "prior":
-#         return PriorOnly()
-#     if name == "deep":
-#         return DeepRestore(base)
-#     if name == "phys":
-#         return PhysRestore(base)
-#     if name == "unet":
-#         return UNet(base)
+#==============================================================================================
 
 def test_unet(device, images, clean_images):
     # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

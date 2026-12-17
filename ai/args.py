@@ -8,12 +8,6 @@ def main_args():
     parser.add_argument("--orig_dir", type=str, default="./dataset/KIIT-MiTA", help="orig clean image dir")
     parser.add_argument("--save_path", type=str, default="checkpoints/",  help="Directory for checkpoints")
     
-    
-    
-    
-    
-    
-    
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers",         type=int, default=4,               help="Number of DataLoader workers")
     
