@@ -22,12 +22,12 @@ from utils.weather_report import WeatherReport, weather_names
 
 
 MOUNT = Path("/content/drive")
-PROJECT = MOUNT / "MyDrive" / "AcornDrone"
+PROJECT = MOUNT / "MyDrive" / "TeamDefence"
 
 
 def parse_colab_args(parser):
     parser.add_argument(
-        "--dataset_root", type=Path, default=PROJECT / "ai" / "dataset",
+        "--dataset_root", type=Path, default=PROJECT / "dataset",
         help="Parent directory of total, KIIT-MiTA and pairs.csv",
     )
     parser.set_defaults(data_dir=None, orig_dir=None,
