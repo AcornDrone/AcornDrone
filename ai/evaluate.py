@@ -42,6 +42,7 @@ def main():
     result_dir = root / args.result_dir / run / "test" / test_id
     result_dir.mkdir(parents=True, exist_ok=True)
     
+    
     logger = setup_logger(str(result_dir))
     logger.info(args)
 
