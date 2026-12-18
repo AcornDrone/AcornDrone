@@ -22,7 +22,7 @@ from utils.weather_report import WeatherReport, weather_names
 
 
 MOUNT = Path("/content/drive")
-PROJECT = MOUNT / "MyDrive" / "TeamDefence"
+PROJECT = MOUNT / "MyDrive" / "TeamDetection"
 
 
 def parse_colab_args(parser):
