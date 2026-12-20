@@ -34,6 +34,7 @@ def get_drone(drone_id: str):
     """
     선택 기체 조회
     """
+    
     return cctv_service.get_drone(drone_id)
 
 # 드론 상세 화면
