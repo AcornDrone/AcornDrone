@@ -8,7 +8,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
-
+from torchvision.utils import save_image
 
 from args import main_args
 from models import *
@@ -309,7 +309,7 @@ def train(train_loader, model, criterion_rec, criterion_cls, optimizer, device, 
 # ================================================================
 # Validation
 # ================================================================
-def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, alpha, report=None):
+def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, alpha, report=None, restore_dir=None):
     # Dropout, BatchNorm 등을 eval mode로 설정
     model.eval()
 
@@ -331,6 +331,15 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
             restored_images, weather_logits, restore_loss, class_loss, loss = compute_loss(
                 model, images, clean_images, targets,criterion_rec, criterion_cls, alpha)
 
+            if restore_dir is not None:
+                for i in range(restored_images.size(0)):
+                    img_idx = total + i
+        
+                    save_image(
+                        restored_images[i].detach().cpu().clamp(0, 1),
+                        restore_dir / f"restored_{img_idx:06d}.png"
+                    )
+            
             # Metrics
             batch_size = images.size(0)
 
@@ -374,7 +383,7 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
                 )
 
             logger.info(log)
-
+            
 
     average_loss = total_loss / total
     average_psnr = total_psnr / total

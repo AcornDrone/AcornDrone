@@ -6,6 +6,7 @@ import torch.nn as nn
 
 from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
+
 # from torchvision import transforms
 
 from models.unet import build_model
@@ -24,10 +25,10 @@ def main():
 
     args = parse_colab_args(parser)
 
-    root = Path(__file__).resolve().parent
+    # root = Path(__file__).resolve().parent
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
 
-    names = weather_names(root / args.data_dir, checkpoint["num_classes"])
+    names = weather_names( Path(args.data_dir), checkpoint["num_classes"])
     if ("weather_names" in checkpoint) and (checkpoint["weather_names"] != names):
             raise ValueError("Checkpoint weather label order mismatch")
 
@@ -38,9 +39,12 @@ def main():
     test_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
 
-    result_dir = root / args.result_dir / run / "test" / test_id
+    result_dir = Path(args.result_dir) / run / "test" / test_id
     result_dir.mkdir(parents=True, exist_ok=True)
-
+    # 복원 이미지 저장 경로
+    restore_dir = result_dir / "restore_imgs"
+    # restore_dir = Path("/content/drive/MyDrive/TeamDetection/results/resotre_img") / run / test_id
+    restore_dir.mkdir(parents=True, exist_ok=True)
     logger = setup_logger(str(result_dir))
     logger.info(args)
 
@@ -49,8 +53,8 @@ def main():
 
 
     # 2. dataset & dataloader
-    data_dir =  root / args.data_dir
-    orig_dir = root / args.orig_dir
+    data_dir =  Path(args.data_dir)
+    orig_dir = Path(args.orig_dir)
 
     test_transform   = transforms.Compose([transforms.ToImage(),transforms.ToDtype(torch.float32, scale=True)])
     test_dataset  = WeatherDataset(root=data_dir, orig = orig_dir, split="test",  transform=test_transform)
@@ -70,10 +74,11 @@ def main():
     criterion_cls = nn.CrossEntropyLoss()
 
     report = WeatherReport(names)
-    test_loss, test_psnr, test_ssim, test_acc = validate(test_loader, model, criterion_rec, criterion_cls, device, logger, checkpoint["alpha"], report=report)
+    test_loss, test_psnr, test_ssim, test_acc = validate(test_loader, model, criterion_rec, criterion_cls, device, logger, checkpoint["alpha"], report=report, restore_dir=restore_dir)
     result = report.save(result_dir / "report", checkpoint=str(Path(args.checkpoint).resolve()),
                              model=checkpoint["model_name"], epoch=checkpoint["epoch"],
                              loss=test_loss, psnr=test_psnr, ssim=test_ssim, accuracy=test_acc)
+    
     logger.info(f"PSNR {test_psnr:.2f} | SSIM {test_ssim:.4f} | Acc {test_acc:.2f}% | Macro F1 {result['macro_f1']:.4f}")
     logger.info(f"Results: {result_dir / 'report'}")
 

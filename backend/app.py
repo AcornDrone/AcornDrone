@@ -1,15 +1,13 @@
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+import logging
 from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
 # popup, db, ai
-
-
-import logging
-
-from fastapi.responses import FileResponse
-
+from core.database import DBConnection
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONT_DIR = BASE_DIR / "frontend"
 
@@ -46,3 +44,10 @@ def root():
 def health():
     return {"status": "OK"}
 
+@app.get("/health/db", tags=["System"])
+def health_db():
+    with DBConnection.get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM dual")
+            cursor.fetchone()
+        return {"db":"ok"}
