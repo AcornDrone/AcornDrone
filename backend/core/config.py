@@ -33,7 +33,7 @@ class settings(BaseSettings):
     
     @property
     def DB_DSN(self)-> str:
-        return f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_SERVICE0}"
+        return f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_SERVICE}"
     
 
 settings = settings()
