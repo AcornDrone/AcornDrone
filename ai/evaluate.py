@@ -8,15 +8,63 @@ from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 # from torchvision import transforms
 
-from models.unet import build_model
-from utils import WeatherDataset, setup_logger, psnr, ssim
-from args import main_args
+from ai.models.unet import build_model
 
-from main import validate
-from utils.weather_report import WeatherReport, weather_names
+
 from datetime import datetime
 
+
+
+from PIL import Image
+
+def load_model(checkpoint_path):
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+
+    model = build_model(name=checkpoint["model_name"], base=checkpoint["base"], num_classes=checkpoint["num_classes"])
+
+    model.load_state_dict(checkpoint["model"])
+    model.to(device)
+    model.eval()
+
+    return model, device
+
+
+@torch.no_grad()
+def restore_img(image_path, model, device):
+    
+    transform = transforms.Compose([transforms.ToImage(), 
+                                    transforms.ToDtype(torch.float32, scale=True)])
+    
+    with Image.open(image_path) as img:
+        images = transform(img.convert("RGB")).unsqueeze(0)
+    
+    input_image = images.to(device)
+    h, w = input_image.shape[-2:]
+    input_image = torch.nn.functional.pad(input_image, (0, (-w) % 8, 0, (-h) % 8), mode="replicate")
+    
+    restored_image, m = model(input_image)
+    restored_image = restored_image[:, :, :h, :w]
+    
+    weather_label = None
+    
+    if hasattr(model, "classification_head"):
+        weather_logit = model.classification_head(m)
+        weather_label = weather_logit.argmax(dim=1)
+        
+    return restored_image, weather_label
+
+
+
 def main():
+    from utils import WeatherDataset, setup_logger, psnr, ssim
+    from args import main_args
+    from main import validate
+    from utils.weather_report import WeatherReport, weather_names
+    from torch.utils.tensorboard import SummaryWriter
+    writer = SummaryWriter('/logs/my_log_dir')  # path 수정 필요
     # 1. device
     parser = main_args()
     parser.add_argument("--checkpoint", type=str, required=True)

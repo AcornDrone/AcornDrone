@@ -326,7 +326,40 @@
       height: 100%;
       object-fit: cover;
     }
+    /* AI 이미지 비교 화면 */
+    .ai-compare {
+        display: flex;
+        width: 100%;
+        height: 100%;
+    }
 
+    .ai-image-box {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background-color: #0b1120;
+    }
+
+    .ai-image-box:first-child {
+        border-right: 1px solid #475569;
+    }
+
+    .ai-image-title {
+        padding: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #ffffff;
+    }
+
+    .ai-image-box img {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        object-fit: contain;
+        display: block;
+    }
     .drone-list-item {
       background-color: var(--bg-card);
       border: 1px solid var(--border);
@@ -1044,13 +1077,55 @@
       document.getElementById("moveLog").textContent = drone.id + " 위치가 '" + targetSector + "'(으)로 변경되었습니다.";
     }
 
+    // function renderViewportContent(container, drone) {
+    //   if (!container) return;
+    //   if (drone.videoSrc) {
+    //     container.innerHTML = `<video src="${drone.videoSrc}" autoplay muted loop playsinline></video>`;
+    //   } else {
+    //     container.textContent = `[${drone.id} 실시간 화면 · ${drone.sector}]`;
+    //   }
+    // }
+
     function renderViewportContent(container, drone) {
-      if (!container) return;
-      if (drone.videoSrc) {
-        container.innerHTML = `<video src="${drone.videoSrc}" autoplay muted loop playsinline></video>`;
-      } else {
-        container.textContent = `[${drone.id} 실시간 화면 · ${drone.sector}]`;
-      }
+        if (!container) return;
+
+        // CCTV 탭의 DRONE-01만 AI 복원 화면 적용
+        if (container.id === "cctvViewport" &&
+            drone.id === "DRONE-01") {
+
+            container.innerHTML = `
+                <div class="ai-image-box"
+                    style="width:100%; height:100%;">
+
+                    <div class="ai-image-title"
+                        style="display:flex; width:100%; text-align:center;">
+
+                        <span style="flex:1;">input_img</span>
+                        <span style="flex:1;">restored_img</span>
+
+                    </div>
+
+                    <img id="aiStream"
+                        src="/api/test/stream"
+                        alt="AI 이미지 복원 스트리밍">
+
+                </div>
+            `;
+
+            return;
+        }
+
+        // 기존 드론 화면 유지
+        if (drone.videoSrc) {
+            container.innerHTML = `
+                <video src="${drone.videoSrc}"
+                      autoplay muted loop playsinline>
+                </video>
+            `;
+        } else {
+            container.textContent =
+                `[${drone.id} 실시간 화면 · ${drone.sector}]`;
+        }
     }
 
     function renderAllDroneViews() {

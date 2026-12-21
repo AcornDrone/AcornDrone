@@ -5,7 +5,7 @@
 -- ※ "비밀번호를_여기에_입력" 부분을 각자 정한 비밀번호로 바꿔서 실행.
 --   바꾼 비밀번호는 이 파일에 저장(커밋)하지 말고, 백엔드의 .env 에만 적으세요.
 
-CREATE USER drone IDENTIFIED BY "비밀번호를_여기에_입력";
+CREATE USER drone IDENTIFIED BY "pcwk";
 
 GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE VIEW TO drone;
 

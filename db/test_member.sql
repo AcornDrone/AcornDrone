@@ -3,6 +3,12 @@
 -- 파일 열고 drone 계정 접속 선택 (이미 되어있으면 pass) → F5
 -- grade 코드: SUPER 최고관리자 / ADMIN 관리자 / USER 일반
 
+SELECT USER FROM DUAL;
+
+SELECT table_name
+FROM user_tables
+WHERE table_name = 'MEMBER';
+
 CREATE TABLE member (
     member_no        VARCHAR2(11)    NOT NULL,
     password         VARCHAR2(100)   NOT NULL,
