@@ -11,6 +11,67 @@ from core.database import DBConnection
 #              + Transform to Lowercase
 #              + Transform to Uppercase
 
+
+class AuthDAO:
+    "로그인 DAO"
+    @staticmethod
+    def set_rowfactory(cursor):
+        """컬럼명 추출, Tuple->Dictionary"""
+        columns = [column[0].lower() for column in cursor.description]
+        cursor.rowfactory = lambda *args: dict(zip(columns, args))
+
+    def do_select_one(self, member_no: str, conn: oracledb.Connection)->dict | None:
+        """로그인 회원 단건 조회"""
+        sql = """
+            select member_no, password, name, grade, approve_account, login_fail_cnt, account_lock, death_dt
+            from member
+            where member_no = :member_no
+            for update
+            
+            """
+        try:
+            with conn.cursor() as cursor:
+                # 1. sql 실행
+                cursor.execute(sql, {"member_no": member_no})
+                # 2. dict 반환
+                self.set_rowfactory(cursor)
+
+                # 3. 결과 조회
+                row = cursor.fetchone()
+                
+                return row
+        except oracledb.Error as e:
+            print("회원 조회 오류", e)
+            raise
+    
+    def do_update(self, 
+                  member_no:str,
+                  login_fail_cnt: int,
+                  account_lock: str,
+                  conn: oracledb.Connection
+                  ) -> int:
+        sql = """
+            update member
+            set login_fail_cnt = :login_fail_cnt,
+            account_lock = :account_lock
+            where member_no = :member_no
+        
+        """
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql, {
+                    "member_no": member_no,
+                    "login_fail_cnt": login_fail_cnt,
+                    "account_lock": account_lock
+                })
+                return cursor.rowcount
+        
+        except oracledb.Error as e:
+            print("로그인 상태 변경 오류", e)
+            raise
+
+
+
 # class AuthDAO2:
 #     """회원관리 DAO"""
     
@@ -521,63 +582,6 @@ from core.database import DBConnection
 
 #         return row_count
 
-class AuthDAO:
-    "로그인 DAO"
-    @staticmethod
-    def set_rowfactory(cursor):
-        """컬럼명 추출, Tuple->Dictionary"""
-        columns = [column[0].lower() for column in cursor.description]
-        cursor.rowfactory = lambda *args: dict(zip(columns, args))
-
-    def do_select_one(self, member_no: str, conn: oracledb.Connection)->dict | None:
-        """로그인 회원 단건 조회"""
-        sql = """
-            select member_no, password, name, grade, approve_account, login_fail_cnt, account_lock, death_dt
-            from member
-            where member_no = :member_no
-            for update
-            
-            """
-        try:
-            with conn.cursor() as cursor:
-                # 1. sql 실행
-                cursor.execute(sql, {"member_no": member_no})
-                # 2. dict 반환
-                self.set_rowfactory(cursor)
-
-                # 3. 결과 조회
-                row = cursor.fetchone()
-                
-                return row
-        except oracledb.Error as e:
-            print("회원 조회 오류", e)
-            raise
-    
-    def do_update(self, 
-                  member_no:str,
-                  login_fail_cnt: int,
-                  account_lock: str,
-                  conn: oracledb.Connection
-                  ) -> int:
-        sql = """
-            update member
-            set login_fail_cnt = :login_fail_cnt,
-            account_lock = :account_lock
-            where member_no = :member_no
-        
-        """
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(sql, {
-                    "member_no": member_no,
-                    "login_fail_cnt": login_fail_cnt,
-                    "account_lock": account_lock
-                })
-                return cursor.rowcount
-        
-        except oracledb.Error as e:
-            print("로그인 상태 변경 오류", e)
-            raise
         
         
 
@@ -586,14 +590,14 @@ if __name__ == "__main__":
     print("AuthDAO")
     dao = AuthDAO()
 
-    member = AuthDTO(
-        no=1,
-        total_cnt=1004,
-        user_id="user01",
-        name="홍길동",
-        password="4321a",
-        reg_dt="",
-    )
+    # member = AuthDTO(
+    #     no=1,
+    #     total_cnt=1004,
+    #     user_id="user01",
+    #     name="홍길동",
+    #     password="4321a",
+    #     reg_dt="",
+    # )
     # search = SearchDTO(page_no=1, page_size=10, search_div="", search_word="")
 
     # do_retreive()
