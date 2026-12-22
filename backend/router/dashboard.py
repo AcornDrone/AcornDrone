@@ -1,10 +1,10 @@
 # 대시보드 컨트롤러
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Security, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends, Path, status
 from typing import Annotated
 
-from service import auth_service, dashboard_service
+from router.deps import require_login
+from service import dashboard_service
 from schema.dashboard_schemas import DashboardResponse, GraphPoint, GraphResponse, UsageResponse, DashboardErrorResponse
 from schema.drone_schemas import Drone
 
@@ -12,12 +12,6 @@ import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-bearer = HTTPBearer(auto_error=False)
-
-def require_login(credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)])->None:
-    if (credentials is None or auth_service._active_claims(credentials.credentials) is None):
-        raise HTTPException(status_code=401, detail="로그인이 필요하거나 세션이 유효하지 않습니다.", headers={"WWW-Authenticate": "Bearer"})
 
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
@@ -28,16 +22,16 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
 DroneId = Annotated[str, Path(pattern=r"\S", description="선택한 기체 ID")]
 # 대시보드는 1번드론 디폴트
 # 대시보드 조회
-@router.get("/main/{drone_id}", operation_id="API-06", summary="dashboard", 
+@router.get("/main/{drone_id}", operation_id="API-06", summary="대시보드 조회", 
             status_code=status.HTTP_200_OK, response_model=DashboardResponse,
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Drone not found"}},
             openapi_extra={"x-requirement_ids": "user_dashboard_01"})
-async def get_dashboard(drone_id: str):
+async def get_dashboard(drone_id: DroneId):
     return dashboard_service.get_dashboard(drone_id)
 
 # 탐지 그래프 데이터 조회
-@router.get("/graph/{drone_id}", operation_id="API-08", summary="dashboard", 
+@router.get("/graph/{drone_id}", operation_id="API-08", summary="탐지 그래프 조회", 
             status_code=status.HTTP_200_OK, response_model=GraphResponse,
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Graph not found"}},
@@ -46,10 +40,8 @@ async def get_graph(drone_id: DroneId):
     return dashboard_service.get_graph(drone_id)
 
 # 사용중인 기체 조회
-@router.get("/usage", operation_id="API-09", summary="dashboard", 
+@router.get("/usage", operation_id="API-09", summary="사용 기체 수 조회", 
             status_code=status.HTTP_200_OK, response_model=UsageResponse,
             openapi_extra={"x-requirement_ids": "user_dashboard_04"})
 async def get_active_count():
     return dashboard_service.get_active_count()
-
-
