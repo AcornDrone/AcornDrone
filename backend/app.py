@@ -24,22 +24,23 @@ TEST_IMG_DIR = AI_DIR / "test_imgs"
 TEST_IMGS = sorted([path for path in TEST_IMG_DIR.iterdir() if path.is_file() and path.suffix.lower() in (".png", ".jpg", ".jpeg")])
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    print("AI 모델 로딩 시작")
-    ai_service.initialize_model()
-    
-    print("AI 모델 로딩 완료")
-    try:
-        yield
-    finally:
-        ai_service.release_model()
-        print("AI 모델 종료")
-    
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("AI 모델 로딩 시작")
+    ai_service.initialize_model()
+    
+    logger.info("AI 모델 로딩 완료")
+    try:
+        yield
+    finally:
+        ai_service.release_model()
+        logger.info("AI 모델 종료")
+    
 app = FastAPI(
     title="Drone Backend API",
     version="0.1.0",
@@ -116,8 +117,8 @@ def generate_frames(image_paths):
             
             elapsed = time.perf_counter() - start
 
-            print(f"처리 시간: {elapsed * 1000:.2f}ms")
-            print(f"예상 FPS: {1 / elapsed:.2f}")
+            logger.info(f"처리 시간: {elapsed * 1000:.2f}ms")
+            logger.info(f"예상 FPS: {1 / elapsed:.2f}")
             
             w,h = input_img.size
             

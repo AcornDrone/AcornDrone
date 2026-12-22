@@ -20,7 +20,39 @@ class AuthDAO:
         columns = [column[0].lower() for column in cursor.description]
         cursor.rowfactory = lambda *args: dict(zip(columns, args))
 
-    def do_select_one(self, member_no: str, conn: oracledb.Connection)->dict | None:
+    def do_save(self, member: dict, conn: oracledb.Connection) -> int:
+        """회원가입"""
+        sql2 = """
+        INSERT INTO member (
+            member_no, password, name, rank,
+            birth_dt, gender, unit_name, grade,
+            approve_account, login_fail_cnt, account_lock, reg_dt, death_dt)
+        VALUES (
+            :member_no, :password, :name, :rank,
+            :birth_dt, :gender, :unit_name, :grade,
+            :approve_account, :login_fail_cnt, :account_lock, :reg_dt, :death_dt)
+        """
+        sql = """
+        INSERT INTO member (
+            member_no, password, name, gender, 
+            unit_name, rank, birth_dt, grade,
+            reg_dt, approve_account, login_fail_cnt, account_lock, death_dt)
+        VALUES (
+            :member_no, :password, :name, :gender, 
+            :unit_name, :rank, :birth_dt, :grade,
+            :reg_dt, :approve_account, :login_fail_cnt, :account_lock, :death_dt)
+        """
+        
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql, member)
+                return cursor.rowcount
+                
+        except oracledb.Error as e:
+            print("회원가입 오류", e)
+            raise
+        
+    def do_select_one(self, member_no: str, conn: oracledb.Connection) -> dict | None:
         """로그인 회원 단건 조회"""
         sql = """
             select member_no, password, name, grade, approve_account, login_fail_cnt, account_lock, death_dt
@@ -40,6 +72,7 @@ class AuthDAO:
                 row = cursor.fetchone()
                 
                 return row
+            
         except oracledb.Error as e:
             print("회원 조회 오류", e)
             raise
@@ -55,8 +88,8 @@ class AuthDAO:
             set login_fail_cnt = :login_fail_cnt,
             account_lock = :account_lock
             where member_no = :member_no
-        
         """
+        
         try:
             with conn.cursor() as cursor:
                 cursor.execute(sql, {
