@@ -1,40 +1,45 @@
 from pydantic import BaseModel, Field
-
+from typing import Literal
 from schema.drone_schemas import Drone
 
 from enum import Enum
 
 
-class CCTVResponse2(BaseModel):
-    drone: Drone = Field(default=None, description="Drone information")
-    video_url: str | None = Field(default=None, description="Video source URL")
-    restored_url: str | None = Field(default=None, description="Restored video source URL")
-    result_url: str | None = Field(default=None, description="Result video source URL")
+# 작전지
+class AreaSummary(BaseModel):
+    area_id: int = Field(ge=1, le=999)
+    area_name: str = Field(max_length=50)
+    img_count: int = Field(ge=0)
 
+# 드론 이름 및 상태
+class DroneSummary(BaseModel):
+    drone_id: str = Field(max_length=7)
+    drone_name: str = Field(max_length=50)
+    status: Literal[0,1,2]
+    area: AreaSummary | None
 
+# cctv 탭 초기화면
+class CCTVResponse(BaseModel):
+    drones: list[DroneSummary]
+    default_slots: dict[str, str]
 
-class DetailsResponse(BaseModel):
-    original_url: str | None= Field(default=None, description="Preview video source URL")
-    current_url: str | None= Field(default=None, description="Current video source URL")
-    
+# image 한장
+class CCTVImage(BaseModel):
+    seq: int = Field(ge=1)
+    orig_id: str = Field(max_length=8)
 
+# 작전지당 이미지
+class CCTVImageResponse(BaseModel):
+    drone_id: str = Field(max_length=7)
+    area_id: int = Field(ge=1, le=999)
+    itmes: list[CCTVImage]
+    next_after: int | None=None
 
-class CCTVStatus(str, Enum):
-    ACTIVE="ACTIVE"
-    NO_SIGNAL="NO_SIGNAL"
-    UNASSIGNED="UNASSIGNED"
-
-class CCTVSlotResponse(BaseModel):
-    slot_id: int=Field(ge=1,le=4,description="number of cctv")
-    drone_id: str | None=Field(default=None, description="drone id")
-    status: CCTVStatus = Field(description="slot status")
-    env_img_url: str | None=Field(default=None, description="env_img_url")
-    
-class CCTVResponse(BaseModel):# 화면 4개 6개 둘다만들건지
-    slots: list[CCTVSlotResponse] = Field(min_length=4, max_length=4, 
-                                          description="four CCTVs")
-
-class CCTVAssignRequest(BaseModel):
-    
-    drone_id: str | None=Field(..., min_length=1, description="assigned drone id, unassigned null")
-    
+# CCTV-전체화면-원본 클린 비교
+class DetailResponse(BaseModel):
+    drone_id: str = Field(max_length=7)
+    area_id: int = Field(ge=1, le=999)
+    orig_id: str = Field(max_length=8)
+    original_url: str
+    restored_url: str | None
+    detected_url: str | None=None
