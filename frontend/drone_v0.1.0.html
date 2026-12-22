@@ -24,8 +24,8 @@
       --success: #22c55e;
       --warning: #f59e0b;
       --danger: #ef4444;
-      --sidebar-w: 280px;
-      --sidebar-collapsed-w: 76px;
+      --sidebar-w: 240px;
+      --sidebar-collapsed-w: 68px;
       --radius: 10px;
     }
 
@@ -282,36 +282,35 @@
     }
 
     .sidebar-toggle-btn {
-      width: 40px;
-      height: 40px;
+      width: 32px;
+      height: 32px;
       padding: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      border-radius: 10px;
+      border-radius: 8px;
     }
 
     .sidebar-toggle-btn svg {
-      width: 24px;
-      height: 24px;
+      width: 18px;
+      height: 18px;
       display: block;
-      stroke-width: 2.1;
     }
     .sidebar.collapsed .brand-text,
     .sidebar.collapsed .nav-label,
     .sidebar.collapsed .sidebar-footer-text { display: none; }
     .sidebar.collapsed .nav-item { justify-content: center; padding: 11px; }
-    .sidebar.collapsed .sidebar-header { justify-content: center; padding: 0; height: 64px; }
+    .sidebar.collapsed .sidebar-header { justify-content: center; padding: 0; }
     .nav-list { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; }
     .nav-item {
       display: flex;
       align-items: center;
-      gap: 13px;
-      padding: 11px 14px;
+      gap: 12px;
+      padding: 10px 12px;
       border-radius: 8px;
       color: var(--text-secondary);
-      font-size: 14.5px;
+      font-size: 14px;
       cursor: pointer;
       white-space: nowrap;
       overflow: hidden;
@@ -1476,8 +1475,8 @@
       showAuthView("login");
     }
 
-    const SIDEBAR_OPEN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-close preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`;
-    const SIDEBAR_CLOSED_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-open preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`;
+    const SIDEBAR_OPEN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-close preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`;
+    const SIDEBAR_CLOSED_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-open preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`;
 
     function syncSidebarToggleIcon() {
       const sidebar = document.getElementById("sidebar");
