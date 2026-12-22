@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>드론 관리 시스템 - 프론트엔드</title>
+  <title>드론 관제 시스템 - 프론트엔드</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 10 7 7'/%3E%3Cpath d='m10 14-3 3'/%3E%3Cpath d='m14 10 3-3'/%3E%3Cpath d='m14 14 3 3'/%3E%3Cpath d='M14.205 4.139a4 4 0 1 1 5.439 5.863'/%3E%3Cpath d='M19.637 14a4 4 0 1 1-5.432 5.868'/%3E%3Cpath d='M4.367 10a4 4 0 1 1 5.438-5.862'/%3E%3Cpath d='M9.795 19.862a4 4 0 1 1-5.429-5.873'/%3E%3Crect x='10' y='8' width='4' height='8' rx='1'/%3E%3C/svg%3E"
+  />
   <style>
     :root {
       --bg-base: #121417;
@@ -209,6 +214,24 @@
 
     /* Main App Shell */
     .app-shell { display: flex; min-height: 100vh; }
+    .nav-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-icon svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .sidebar {
       width: var(--sidebar-w);
       background: var(--bg-surface);
@@ -230,6 +253,49 @@
       font-size: 15px;
       white-space: nowrap;
       overflow: hidden;
+    }
+    .sidebar-header {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 14px 0 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .brand-text svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .sidebar-toggle-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border-radius: 8px;
+    }
+
+    .sidebar-toggle-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
     }
     .sidebar.collapsed .brand-text,
     .sidebar.collapsed .nav-label,
@@ -259,7 +325,43 @@
       flex-direction: column;
       gap: 6px;
     }
+    .sidebar-footer button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.2;
+      text-align: left;
+    }
 
+    .sidebar-footer .nav-icon {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer .nav-icon svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sidebar.collapsed .sidebar-footer button {
+      justify-content: center;
+      padding: 11px;
+    }
     .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
       height: 60px;
@@ -281,7 +383,7 @@
       border: 1px solid rgba(59,130,246,0.3);
     }
 
-    .content { padding: 24px; flex: 1; overflow-y: auto; }
+    .content { padding: 14px 18px; flex: 1; overflow-y: auto; }
     .page-header {
       display: flex;
       align-items: center;
@@ -307,12 +409,23 @@
     .stat-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
     .stat-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
+    #page-dashboard.dash-fit-active {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 88px);
+      min-height: 540px;
+      gap: 12px;
+    }
     .dash-feed-card {
       background: #0f1720;
       border: 1px solid #22303e;
       border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
+      padding: 12px 16px;
+      margin-bottom: 0;
+      flex: 1 1 auto;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
     }
     .dash-feed-header {
       display: flex;
@@ -323,15 +436,102 @@
       margin-bottom: 10px;
       font-size: 13px;
     }
+    .dash-feed-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dash-mode-group {
+      display: inline-flex;
+      background: #141e29;
+      border: 1px solid #273849;
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .dash-mode-btn {
+      padding: 3px 10px;
+      font-size: 12px;
+      border-radius: 5px;
+      background: transparent;
+      color: #9aa5b1;
+    }
+    .dash-mode-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
     .dash-feed-meta { color: #8ea0b2; display: flex; gap: 14px; font-size: 12.5px; }
     .dash-feed-box {
       position: relative;
-      height: 270px;
+      flex: 1 1 auto;
+      min-height: 260px;
+      height: auto;
       border-radius: 8px;
       overflow: hidden;
       background:
-        linear-gradient(180deg, rgba(28, 49, 44, 0.55) 0%, rgba(62, 108, 63, 0.72) 38%, rgba(48, 86, 52, 0.92) 100%);
+        radial-gradient(ellipse at 55% 65%, rgba(110, 168, 92, 0.42) 0%, rgba(46, 86, 56, 0.72) 48%, rgba(20, 38, 32, 0.95) 100%);
       border: 1px solid #283847;
+    }
+    .dash-feed-box.is-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: #0a0f14;
+    }
+    .dash-split-pane {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dash-split-pane + .dash-split-pane {
+      border-left: 2px solid rgba(226, 232, 240, 0.45);
+    }
+    .dash-split-raw {
+      background:
+        radial-gradient(ellipse at 55% 65%, rgba(128, 134, 92, 0.44) 0%, rgba(62, 74, 52, 0.78) 52%, rgba(28, 36, 30, 0.96) 100%);
+      filter: saturate(0.75) contrast(0.94);
+    }
+    .dash-split-clean {
+      background:
+        radial-gradient(ellipse at 55% 65%, rgba(110, 198, 92, 0.48) 0%, rgba(44, 118, 66, 0.76) 50%, rgba(18, 46, 42, 0.95) 100%);
+      filter: saturate(1.18) contrast(1.06);
+    }
+    .dash-split-pane::before {
+      content: "";
+      position: absolute;
+      left: -8%;
+      bottom: -18%;
+      width: 68%;
+      height: 75%;
+      border-top: 9px solid rgba(178, 186, 174, 0.65);
+      border-radius: 0 75% 0 0;
+      transform: rotate(-8deg);
+    }
+    .dash-split-court {
+      position: absolute;
+      right: 14%;
+      top: 34%;
+      width: 28%;
+      height: 36%;
+      border: 2px solid rgba(154, 212, 224, 0.7);
+      background: rgba(58, 120, 140, 0.25);
+      transform: skewX(-18deg);
+    }
+    .dash-split-tag {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(11, 18, 25, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
     }
     .dash-feed-box::before {
       content: "";
@@ -344,6 +544,7 @@
       border-radius: 0 75% 0 0;
       transform: rotate(-8deg);
     }
+    .dash-feed-box.is-split::before { display: none; }
     .dash-feed-court {
       position: absolute;
       right: 12%;
@@ -358,6 +559,7 @@
       position: absolute;
       top: 12px;
       left: 12px;
+      z-index: 2;
       background: rgba(11, 18, 25, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.35);
       color: #e2e8f0;
@@ -405,91 +607,21 @@
     tr:hover td { background: rgba(255,255,255,0.02); }
     .clickable-row { cursor: pointer; }
 
-    .cctv-monitor-card {
-      background: #0f1720;
-      border: 1px solid #22303e;
-      border-radius: 12px;
-      overflow: hidden;
-      margin-bottom: 18px;
-    }
-    .cctv-monitor-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 14px 18px;
-      background: #121c26;
-      border-bottom: 1px solid #1e2d3b;
-    }
-    .cctv-monitor-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .cctv-sample-tag {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: #4ade80;
-    }
-    .cctv-monitor-meta {
-      font-size: 12.5px;
-      color: #7c8d9e;
-      display: flex;
-      gap: 14px;
-    }
-    .cctv-hero-feed {
-      position: relative;
-      height: 360px;
-      background:
-        radial-gradient(circle at 48% 58%, rgba(125, 168, 76, 0.55) 0%, rgba(74, 118, 54, 0.85) 55%, rgba(36, 58, 38, 0.96) 100%);
-      overflow: hidden;
-    }
-    .cctv-hero-feed::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background:
-        repeating-radial-gradient(circle at 60% 20%, rgba(255,255,255,0.08) 0 1px, transparent 1px 18px);
-      opacity: 0.45;
-    }
-    .cctv-hero-path {
-      position: absolute;
-      left: -8%;
-      bottom: -14%;
-      width: 48%;
-      height: 82%;
-      border-right: 18px solid rgba(132, 128, 112, 0.55);
-      border-top: 10px solid rgba(132, 128, 112, 0.35);
-      border-radius: 0 70% 0 0;
-      transform: rotate(12deg);
-    }
-    .cctv-hero-pill {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      background: rgba(11, 18, 25, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      color: #e2e8f0;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12.5px;
-    }
-
     /* 4-split responsive no-drag fit */
     #page-cctv.cctv-fit-active {
       display: flex;
       flex-direction: column;
-      height: calc(100vh - 108px);
+      height: calc(100vh - 84px);
       overflow: hidden;
+    }
+    #page-cctv.cctv-fit-active .page-header {
+      margin-bottom: 8px !important;
     }
     .cctv-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       grid-template-rows: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
       flex: 1;
       min-height: 0;
     }
@@ -498,15 +630,31 @@
       flex-direction: column;
       min-height: 0;
     }
+    .cctv-grid .cam-card-header {
+      padding: 7px 12px;
+    }
+    .cctv-grid .cam-footer {
+      display: none;
+    }
     .cctv-grid .cam-feed {
       flex: 1;
       min-height: 0;
       aspect-ratio: auto;
       height: auto;
     }
+    .fullscreen-overlay .cctv-grid {
+      gap: 10px;
+    }
+    .fullscreen-overlay .cam-card-header {
+      padding: 7px 12px;
+    }
+    .fullscreen-overlay .cam-footer {
+      display: none;
+    }
     .cctv-compare-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
       gap: 16px;
       flex: 1;
       min-height: 0;
@@ -515,6 +663,10 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
+    }
+    .cctv-compare-grid .cam-card.is-raw {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.28);
     }
     .cctv-compare-grid .cam-feed {
       flex: 1;
@@ -533,24 +685,6 @@
       }
     }
 
-    /* CCTV Grid */
-    .cctv-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .cctv-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px;
-    }
-    .cctv-grid.compare-mode { grid-template-columns: repeat(3, 1fr); }
-    @media (max-width: 900px) {
-      .cctv-grid, .cctv-grid.compare-mode { grid-template-columns: 1fr; }
-    }
     .cam-card {
       background: #0d1014;
       border: 1px solid var(--border);
@@ -596,6 +730,21 @@
       gap: 8px;
       font-weight: 700;
     }
+    .cctv-sample-tag {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #4ade80;
+    }
+    .cam-loc-badge {
+      font-size: 11.5px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
     .cam-unassigned {
       color: #6b7785;
       font-weight: 500;
@@ -606,6 +755,13 @@
       flex-direction: column;
       gap: 6px;
       color: #64748b;
+    }
+    .cam-feed-raw {
+      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'><defs><linearGradient id='skyR' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#7f7866'/><stop offset='34%' stop-color='#9b8c6d'/><stop offset='100%' stop-color='#697048'/></linearGradient><linearGradient id='lawnR' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#74784d'/><stop offset='100%' stop-color='#4d5735'/></linearGradient></defs><rect width='1280' height='720' fill='url(#lawnR)'/><path d='M0 0 H1280 V235 Q640 270 0 215 Z' fill='url(#skyR)'/><path d='M0 205 Q220 185 450 220 Q760 250 1020 215 Q1160 205 1280 225 V275 H0 Z' fill='#5a6343'/><polygon points='760,365 1035,380 915,610 610,585' fill='#7c8266' fill-opacity='0.62' stroke='#c8c3a8' stroke-width='4'/><line x1='898' y1='373' x2='762' y2='598' stroke='#c8c3a8' stroke-width='3'/><ellipse cx='825' cy='490' rx='56' ry='28' transform='rotate(-22 825 490)' fill='none' stroke='#c8c3a8' stroke-width='3'/><path d='M-20 710 Q180 570 360 475 Q520 390 660 330' fill='none' stroke='#9b9278' stroke-width='26' stroke-linecap='round' opacity='0.78'/><path d='M-20 710 Q180 570 360 475 Q520 390 660 330' fill='none' stroke='#b8af93' stroke-width='4' stroke-dasharray='18 14' opacity='0.65'/><g fill='#4a5534' opacity='0.85'><circle cx='120' cy='255' r='36'/><circle cx='190' cy='265' r='44'/><circle cx='280' cy='250' r='38'/><circle cx='960' cy='250' r='42'/><circle cx='1060' cy='260' r='50'/><circle cx='1180' cy='255' r='46'/></g><g fill='#d6d0be' opacity='0.28'><circle cx='210' cy='140' r='9'/><circle cx='490' cy='290' r='7'/><circle cx='710' cy='175' r='11'/><circle cx='1040' cy='125' r='8'/><circle cx='1150' cy='430' r='10'/><circle cx='340' cy='520' r='8'/></g></svg>") center / cover no-repeat;
+      filter: saturate(0.82) contrast(0.95);
+    }
+    .cam-feed-clean {
+      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'><defs><linearGradient id='skyC' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#4d8fd6'/><stop offset='55%' stop-color='#9bc8f0'/><stop offset='100%' stop-color='#d8ecf8'/></linearGradient><linearGradient id='lawnC' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#76b947'/><stop offset='55%' stop-color='#589835'/><stop offset='100%' stop-color='#3d7428'/></linearGradient></defs><rect width='1280' height='720' fill='url(#lawnC)'/><path d='M0 0 H1280 V225 Q640 265 0 208 Z' fill='url(#skyC)'/><path d='M0 202 Q230 175 470 214 Q770 246 1030 210 Q1170 198 1280 220 V272 H0 Z' fill='#3b7338'/><polygon points='760,365 1035,380 915,610 610,585' fill='#4e9a78' fill-opacity='0.82' stroke='#eef6f0' stroke-width='4'/><line x1='898' y1='373' x2='762' y2='598' stroke='#eef6f0' stroke-width='3'/><ellipse cx='825' cy='490' rx='56' ry='28' transform='rotate(-22 825 490)' fill='none' stroke='#eef6f0' stroke-width='3'/><path d='M-20 710 Q180 570 360 475 Q520 390 660 330' fill='none' stroke='#c8c3b4' stroke-width='26' stroke-linecap='round'/><path d='M-20 710 Q180 570 360 475 Q520 390 660 330' fill='none' stroke='#f2efe6' stroke-width='4' stroke-dasharray='18 14'/><g fill='#2f6b2c'><circle cx='120' cy='252' r='38'/><circle cx='195' cy='262' r='48'/><circle cx='285' cy='248' r='40'/><circle cx='960' cy='248' r='44'/><circle cx='1065' cy='258' r='54'/><circle cx='1185' cy='252' r='48'/></g></svg>") center / cover no-repeat;
     }
     .cam-feed-photo {
       background:
@@ -622,7 +778,6 @@
       background: rgba(120, 150, 160, 0.18);
       transform: skewX(-18deg);
     }
-
     .cam-footer {
       padding: 10px 14px;
       display: flex;
@@ -630,6 +785,18 @@
       align-items: center;
       background: var(--bg-surface);
       font-size: 13px;
+    }
+    .fs-compare-topbar {
+      background: #0e1620;
+      border: 1px solid #223140;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     /* Tabs */
@@ -652,7 +819,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      z-index: 100;
+      z-index: 300;
     }
     .modal {
       width: 100%;
@@ -707,7 +874,7 @@
 </head>
 <body>
 
-  <!-- ===================== 1. 로그인 / 2. 회원가입 (Figma 1-1~1-3, 2) ===================== -->
+  <!-- ===================== 1. 로그인 / 2. 회원가입 ===================== -->
   <div id="view-auth" class="auth-wrapper" style="background:#0a0f14;">
     <div class="auth-card">
       <div class="auth-logo" style="margin-bottom:18px;">드론 관제 시스템</div>
@@ -728,7 +895,6 @@
         </div>
         <button type="submit" class="auth-submit-outline">로그인</button>
 
-        <!-- 1-3 로그인 · 잠금 안내 (Figma: 로그인 버튼 아래 빨간 안내 문구) -->
         <div id="login-lock-alert" class="hidden" style="margin-top:10px; font-size:12.5px; color:#f87171;">
           잠긴 계정입니다. 관리자에게 문의하세요.
         </div>
@@ -754,8 +920,8 @@
           <input id="signup-rank" type="text" placeholder="계급 입력" required style="background:#171d24; border-color:#2a3542;" />
         </div>
         <div class="form-group">
-          <label for="signup-age">나이</label>
-          <input id="signup-age" type="number" min="18" max="99" placeholder="나이 입력" required style="background:#171d24; border-color:#2a3542;" />
+          <label for="signup-birthdate">생년월일</label>
+          <input id="signup-birthdate" type="text" inputmode="numeric" maxlength="10" pattern="\d{4}\.\d{2}\.\d{2}" placeholder="예: 9999.99.99" required style="background:#171d24; border-color:#2a3542;" />
         </div>
         <div class="form-group">
           <label>성별</label>
@@ -792,38 +958,47 @@
   <div id="app-shell" class="app-shell hidden">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
-        <span class="brand-text">🚁 드론 관제</span>
-        <button class="btn-ghost" title="사이드바 접기/펼치기" onclick="toggleSidebar()">☰</button>
+        <span class="brand-text"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-drone preview-icon"><path d="M10 10 7 7"/><path d="m10 14-3 3"/><path d="m14 10 3-3"/><path d="m14 14 3 3"/><path d="M14.205 4.139a4 4 0 1 1 5.439 5.863"/><path d="M19.637 14a4 4 0 1 1-5.432 5.868"/><path d="M4.367 10a4 4 0 1 1 5.438-5.862"/><path d="M9.795 19.862a4 4 0 1 1-5.429-5.873"/><rect x="10" y="8" width="4" height="8" rx="1"/></svg> 드론 관제 시스템</span>
+        <button id="sidebar-toggle-btn" class="btn-ghost sidebar-toggle-btn" title="사이드바 접기/펼치기" aria-expanded="true" onclick="toggleSidebar()"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-close preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
       </div>
       <nav class="nav-list">
         <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
-          <span class="nav-icon">📊</span><span class="nav-label">대시보드</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard preview-icon"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span>
+          <span class="nav-label">대시보드</span>
         </div>
         <div class="nav-item" data-page="cctv" onclick="navigate('cctv')">
-          <span class="nav-icon">📹</span><span class="nav-label">CCTV</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-video preview-icon"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg></span>
+          <span class="nav-label">CCTV</span>
         </div>
         <div class="nav-item" data-page="location" onclick="navigate('location')">
-          <span class="nav-icon">📍</span><span class="nav-label">작전지 위치 변경</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map-pinned preview-icon"><path d="M18 8c0 3.613-3.869 7.429-5.393 8.795a1 1 0 0 1-1.214 0C9.87 15.429 6 11.613 6 8a6 6 0 0 1 12 0"/><path d="M4.474 15h-.197a1 1 0 0 0-.969.753l-1.097 4.35a1.5 1.5 0 0 0 1.444 1.898L20.344 22a1.5 1.5 0 0 0 1.446-1.897l-1.098-4.35a1 1 0 0 0-.969-.753h-.197"/><circle cx="12" cy="8" r="2"/></svg></span>
+          <span class="nav-label">작전지 위치 변경</span>
         </div>
         <div class="nav-item" data-page="reports" onclick="navigate('reports')">
-          <span class="nav-icon">📝</span><span class="nav-label">작전 상황 보고</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text preview-icon"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+          <span class="nav-label">작전 상황 보고</span>
         </div>
         <div class="nav-item" data-page="notices" onclick="navigate('notices')">
-          <span class="nav-icon">📢</span><span class="nav-label">공지사항</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-megaphone preview-icon"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></span>
+          <span class="nav-label">공지사항</span>
         </div>
         <div class="nav-item" data-page="faq" onclick="navigate('faq')">
-          <span class="nav-icon">❓</span><span class="nav-label">자주 묻는 질문</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle-question-mark preview-icon"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg></span>
+          <span class="nav-label">자주 묻는 질문</span>
         </div>
         <div class="nav-item" data-page="mypage" onclick="navigate('mypage')">
-          <span class="nav-icon">👤</span><span class="nav-label">마이페이지</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user preview-icon"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+          <span class="nav-label">마이페이지</span>
         </div>
       </nav>
       <div class="sidebar-footer">
         <button class="btn-ghost" style="text-align:left;" onclick="openModal('guide')">
-          <span class="nav-icon">ℹ️</span> <span class="sidebar-footer-text">이용 방법 안내</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-info preview-icon"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+          <span class="sidebar-footer-text">이용 방법 안내</span>
         </button>
         <button class="btn-ghost" style="text-align:left; color:#f87171;" onclick="logout()">
-          <span class="nav-icon">🚪</span> <span class="sidebar-footer-text">로그아웃</span>
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out preview-icon"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></span>
+          <span class="sidebar-footer-text">로그아웃</span>
         </button>
       </div>
     </aside>
@@ -840,8 +1015,8 @@
       </header>
 
       <main class="content">
-        <!-- 3-1 대시보드 (Figma 3-1 레이아웃) -->
-        <section id="page-dashboard">
+        <!-- 3-1 대시보드 -->
+        <section id="page-dashboard" class="dash-fit-active">
           <div class="page-header" style="margin-bottom:14px;">
             <div>
               <div class="page-title">대시보드</div>
@@ -850,23 +1025,41 @@
             <button class="btn btn-sm" onclick="openModal('firstLogin')">첫 로그인 안내 보기 (3-3)</button>
           </div>
 
-          <!-- 메인 드론 화면 -->
+          <!-- 메인 드론 화면 (세로 반 분할 원본/클린 비교 기본 활성) -->
           <div class="dash-feed-card">
             <div class="dash-feed-header">
-              <strong>메인 드론 화면</strong>
+              <div class="dash-feed-controls">
+                <strong>메인 드론 화면</strong>
+                <div class="dash-mode-group" role="group" aria-label="메인 화면 보기 모드">
+                  <button type="button" id="dash-mode-split" class="dash-mode-btn active" onclick="setDashboardFeedMode('split')">원본·클린 분할</button>
+                  <!-- <button type="button" id="dash-mode-single" class="dash-mode-btn" onclick="setDashboardFeedMode('single')">단일 화면</button> -->
+                </div>
+              </div>
               <div class="dash-feed-meta">
                 <span>현재 시각 <strong style="color:#e2e8f0;" id="dash-clock">14:20:35 KST</strong></span>
                 <span>현재 위치 <strong style="color:#e2e8f0;" id="dash-loc">교육장 A</strong></span>
               </div>
             </div>
-            <div class="dash-feed-box">
-              <div class="dash-feed-pill">● DRONE-01 · 영상 예시</div>
-              <div class="dash-feed-court"></div>
+            <div id="dash-feed-box" class="dash-feed-box is-split">
+              <div class="dash-feed-pill">● DRONE-01 · 통신중</div>
+              <div id="dash-split-view" style="display:contents;">
+                <div class="dash-split-pane dash-split-raw">
+                  <div class="dash-split-court"></div>
+                  <span class="dash-split-tag">RAW · 원본</span>
+                </div>
+                <div class="dash-split-pane dash-split-clean">
+                  <div class="dash-split-court"></div>
+                  <span class="dash-split-tag">CLEAN · 클린</span>
+                </div>
+              </div>
+              <div id="dash-single-view" class="hidden" style="width:100%; height:100%; position:relative;">
+                <div class="dash-feed-court"></div>
+              </div>
             </div>
           </div>
 
           <!-- 하단 그래프 2열 -->
-          <div class="dash-charts-grid">
+          <div class="dash-charts-grid" style="flex-shrink:0;">
             <div class="card">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
                 <div>
@@ -878,7 +1071,7 @@
                   <span><span class="donut-dot" style="display:inline-block; background:#60a5fa; margin-right:5px;"></span>일반 차량</span>
                 </div>
               </div>
-              <svg viewBox="0 0 520 190" width="100%" height="190" role="img" aria-label="시간별 탐지 상세 그래프">
+              <svg viewBox="0 0 520 156" width="100%" height="156" role="img" aria-label="시간별 탐지 상세 그래프">
                 <line x1="40" y1="20" x2="495" y2="20" stroke="#243140" stroke-dasharray="3 3" />
                 <line x1="40" y1="75" x2="495" y2="75" stroke="#243140" stroke-dasharray="3 3" />
                 <line x1="40" y1="130" x2="495" y2="130" stroke="#243140" stroke-dasharray="3 3" />
@@ -886,10 +1079,8 @@
                 <text x="12" y="24" fill="#6b7785" font-size="10">10</text>
                 <text x="18" y="79" fill="#6b7785" font-size="10">5</text>
                 <text x="22" y="165" fill="#6b7785" font-size="10">0</text>
-                <!-- 미사용 (파랑) -->
                 <polyline fill="none" stroke="#60a5fa" stroke-width="2.2"
                   points="52,150 128,142 204,116 280,126 356,118 432,108 490,98" />
-                <!-- 사용 (초록) -->
                 <polyline fill="none" stroke="#4ade80" stroke-width="2.4"
                   points="52,134 128,108 204,120 280,74 356,96 432,58 490,46" />
                 <g fill="#6b7785" font-size="10" text-anchor="middle">
@@ -933,20 +1124,21 @@
           </div>
         </section>
 
-        <!-- 4-1 ~ 4-11 CCTV 모니터링 (최대 12대 · 3페이지 4분할) -->
+        <!-- 4-1 ~ 4-11 CCTV 모니터링 -->
         <section id="page-cctv" class="cctv-fit-active hidden">
           <div class="page-header" style="margin-bottom:10px;">
             <div style="display:flex; align-items:baseline; gap:10px;">
               <div class="page-title" style="font-size:24px;">CCTV 모니터링</div>
               <span style="font-size:12.5px; color:#7c8d9e;" id="cctv-range-label">드론 1~4 (최대 12대)</span>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <div class="pagination">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <div class="pagination" style="margin-right:4px;">
                 <button class="btn btn-sm" id="cctv-p1" onclick="stepCctvPage(-1)">이전</button>
                 <span id="cctv-page-indicator" style="font-size:13px; color:#cbd5e1; padding:0 4px;">1/3</span>
                 <button class="btn btn-sm" id="cctv-p2" onclick="stepCctvPage(1)">다음</button>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="toggleFullscreenCctv(true)">전체 화면</button>
+              <button class="btn btn-primary btn-sm" onclick="openCompareFullscreen(false)">4분할 전체화면</button>
+              <button class="btn btn-sm" onclick="openCompareFullscreen(true)">원본·클린 비교</button>
             </div>
           </div>
 
@@ -1074,46 +1266,53 @@
 
   <!-- CCTV 전체 화면 4분할 / 원본·클린 비교 전체화면 -->
   <div id="fullscreen-cctv" class="fullscreen-overlay hidden">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <div style="display:flex; gap:8px; align-items:center;">
+    <div id="fs-grid-topbar">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span style="font-size:12px; color:#9aa5b1; background:#151d26; border:1px solid #283645; padding:4px 10px; border-radius:6px;">CCTV</span>
-        <button class="btn btn-sm" id="fs-mode-grid-btn" onclick="openCompareFullscreen(false)">4분할 전체화면</button>
-        <button class="btn btn-sm" id="fs-mode-cmp-btn" onclick="openCompareFullscreen(true)">원본·클린 비교</button>
+        <button class="btn btn-sm" onclick="toggleFullscreenCctv(false)">전체 화면 닫기</button>
       </div>
-      <button class="btn btn-sm" onclick="toggleFullscreenCctv(false)">전체 화면 닫기</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+        <strong style="font-size:22px;" id="fs-title">CCTV 모니터링</strong>
+        <div id="fs-paging-controls" style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-sm" onclick="stepCctvPage(-1)">이전</button>
+          <span style="font-size:13px; color:#cbd5e1;"><span id="fs-page-label">1</span>/3</span>
+          <button class="btn btn-sm" onclick="stepCctvPage(1)">다음</button>
+        </div>
+      </div>
     </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-      <strong style="font-size:22px;" id="fs-title">CCTV 모니터링</strong>
-      <div id="fs-paging-controls" style="display:flex; gap:8px; align-items:center;">
-        <button class="btn btn-sm" onclick="stepCctvPage(-1)">이전</button>
-        <span style="font-size:13px; color:#cbd5e1;"><span id="fs-page-label">1</span>/3</span>
-        <button class="btn btn-sm" onclick="stepCctvPage(1)">다음</button>
+    <div id="fs-compare-topbar" class="hidden fs-compare-topbar">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <strong style="font-size:22px; color:#f1f5f9; letter-spacing:-0.01em;">원본·클린 화면 비교</strong>
+          <span class="cam-loc-badge" id="fs-compare-location">📍 교육장 A</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
+          <span id="fs-compare-drone-sub" style="font-size:12px; color:#8ea0b2; font-weight:600; letter-spacing:0.05em;">DRONE-01</span>
+          <select id="compare-drone-select" style="width:168px; padding:3px 8px; font-size:12px; height:26px;" onchange="renderComparePanel()"></select>
+        </div>
       </div>
-      <div id="fs-compare-controls" class="hidden" style="display:flex; gap:8px; align-items:center;">
-        <label for="compare-drone-select" style="margin:0; font-size:13px; color:#9aa5b1;">대상 드론</label>
-        <select id="compare-drone-select" style="width:160px; padding:6px 10px; font-size:13px;" onchange="renderComparePanel()"></select>
-      </div>
+      <button class="btn btn-sm" style="background:#141f2c; border-color:#2b3d4f; color:#e2e8f0; padding:7px 14px;" onclick="toggleFullscreenCctv(false)">전체 화면 닫기</button>
     </div>
 
     <div id="fs-cctv-grid" class="cctv-grid" style="flex:1; min-height:0;"></div>
 
     <div id="fs-compare-grid" class="cctv-compare-grid hidden" style="flex:1; min-height:0;">
-      <div class="cam-card">
-        <div class="cam-card-header">
+      <div class="cam-card is-raw">
+        <div class="cam-card-header" style="padding:10px 14px;">
           <div class="cam-card-title"><span id="cmp-raw-title">DRONE-01 / 원본 화면</span></div>
-          <span class="cctv-sample-tag" id="cmp-raw-status">● 영상 예시</span>
+          <span class="cctv-sample-tag" id="cmp-raw-status">● 통신중</span>
         </div>
-        <div id="cmp-raw-feed" class="cam-feed cam-feed-photo">
+        <div id="cmp-raw-feed" class="cam-feed cam-feed-photo cam-feed-raw">
           <div class="cam-overlay-top"><span><span class="live-dot"></span>RAW</span><span>1080p · 30fps</span></div>
         </div>
       </div>
       <div class="cam-card">
-        <div class="cam-card-header">
+        <div class="cam-card-header" style="padding:10px 14px;">
           <div class="cam-card-title"><span id="cmp-clean-title">DRONE-01 / 클린 화면</span></div>
-          <span class="cctv-sample-tag" id="cmp-clean-status">● 영상 예시</span>
+          <span class="cctv-sample-tag" id="cmp-clean-status">● 통신중</span>
         </div>
-        <div id="cmp-clean-feed" class="cam-feed cam-feed-photo">
+        <div id="cmp-clean-feed" class="cam-feed cam-feed-photo cam-feed-clean">
           <div class="cam-overlay-top"><span><span class="live-dot"></span>CLEAN</span><span>1080p · 30fps</span></div>
         </div>
       </div>
@@ -1131,11 +1330,11 @@
   </div>
 
   <script>
-    // 상태 데이터 (백엔드 연동 시 API 응답으로 교체)
     const state = {
       currentUser: "홍길동",
       MAX_DRONES: 12,
       cctvTotalPages: 3,
+      dashFeedMode: "split",
       drones: Array.from({ length: 12 }, (_, i) => ({
         id: `DRONE-${String(i + 1).padStart(2, "0")}`,
         name: `드론 ${i + 1}호`,
@@ -1170,7 +1369,16 @@
       mypage: "마이페이지"
     };
 
-    // 인증 화면 전환 (로그인 / 회원가입 탭)
+    function setDashboardFeedMode(mode) {
+      state.dashFeedMode = mode === "single" ? "single" : "split";
+      const isSplit = state.dashFeedMode === "split";
+      document.getElementById("dash-mode-split").classList.toggle("active", isSplit);
+      document.getElementById("dash-mode-single").classList.toggle("active", !isSplit);
+      document.getElementById("dash-feed-box").classList.toggle("is-split", isSplit);
+      document.getElementById("dash-split-view").classList.toggle("hidden", !isSplit);
+      document.getElementById("dash-single-view").classList.toggle("hidden", isSplit);
+    }
+
     function showAuthView(view) {
       const isLogin = view === "login";
       document.getElementById("auth-tab-login").classList.toggle("active", isLogin);
@@ -1196,23 +1404,48 @@
         document.getElementById("login-lock-alert").classList.remove("hidden");
         return;
       }
-      // TODO: 백엔드 로그인 API 연동 (POST /api/auth/login -> { serviceNumber, password })
       enterApp(false);
     });
 
+
+    const birthInput = document.getElementById("signup-birthdate");
+    if (birthInput) {
+      birthInput.addEventListener("input", function () {
+        const digits = this.value.replace(/\D/g, "").slice(0, 8);
+        let formatted = digits;
+        if (digits.length > 6) {
+          formatted = `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}`;
+        } else if (digits.length > 4) {
+          formatted = `${digits.slice(0, 4)}.${digits.slice(4)}`;
+        }
+        this.value = formatted;
+      });
+    }
+
     document.getElementById("signup-form").addEventListener("submit", function (e) {
       e.preventDefault();
-      const payload = {
-        serviceNumber: document.getElementById("signup-serial").value.trim(),
-        password: document.getElementById("signup-pw").value,
-        name: document.getElementById("signup-name").value.trim(),
-        rank: document.getElementById("signup-rank").value.trim(),
-        age: Number(document.getElementById("signup-age").value),
-        gender: document.querySelector('input[name="signup-gender"]:checked')?.value || "M",
-        unit: document.getElementById("signup-unit").value.trim()
-      };
-      // TODO: 백엔드 회원가입 API 연동 (POST /api/auth/signup)
-      console.log("Signup payload:", payload);
+      const birthVal = document.getElementById("signup-birthdate").value.trim();
+      const match = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(birthVal);
+      if (!match) {
+        alert("생년월일을 1999.04.16 형식으로 입력해 주세요.");
+        document.getElementById("signup-birthdate").focus();
+        return;
+      }
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const dateObj = new Date(year, month - 1, day);
+      const isValidDate =
+        dateObj.getFullYear() === year &&
+        dateObj.getMonth() === month - 1 &&
+        dateObj.getDate() === day &&
+        year >= 1900 &&
+        year <= 2026;
+      if (!isValidDate) {
+        alert("유효한 생년월일을 입력해 주세요.");
+        document.getElementById("signup-birthdate").focus();
+        return;
+      }
       alert("회원가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
       showAuthView("login");
     });
@@ -1242,8 +1475,22 @@
       showAuthView("login");
     }
 
+    const SIDEBAR_OPEN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-close preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`;
+    const SIDEBAR_CLOSED_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-left-open preview-icon"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`;
+
+    function syncSidebarToggleIcon() {
+      const sidebar = document.getElementById("sidebar");
+      const btn = document.getElementById("sidebar-toggle-btn");
+      if (!sidebar || !btn) return;
+      const isCollapsed = sidebar.classList.contains("collapsed");
+      btn.innerHTML = isCollapsed ? SIDEBAR_CLOSED_ICON : SIDEBAR_OPEN_ICON;
+      btn.setAttribute("aria-expanded", String(!isCollapsed));
+      btn.setAttribute("title", isCollapsed ? "사이드바 펼치기" : "사이드바 접기");
+    }
+
     function toggleSidebar() {
       document.getElementById("sidebar").classList.toggle("collapsed");
+      syncSidebarToggleIcon();
     }
 
     function navigate(page) {
@@ -1262,44 +1509,59 @@
       if (page === "faq") renderFaqs();
     }
 
-    // 대시보드 (Figma 3-1 동기화)
     function renderDashboard() {
       const mainDrone = state.drones[0];
       if (mainDrone) {
         document.getElementById("dash-loc").textContent = mainDrone.location;
       }
+      setDashboardFeedMode(state.dashFeedMode);
     }
 
-    // CCTV
     function setCctvPage(p) {
       state.cctvPage = p;
       document.getElementById("fs-page-label").textContent = p;
       renderCctv();
     }
-    function setCctvMode(mode) {
-      state.cctvMode = mode;
-      document.getElementById("cctv-tab-grid").classList.toggle("active", mode === "grid");
-      document.getElementById("cctv-tab-compare").classList.toggle("active", mode === "compare");
-      renderCctv();
-    }
-    function toggleFullscreenCctv(open) {
-      document.getElementById("fullscreen-cctv").classList.toggle("hidden", !open);
-      if (open) {
-        if (state.cctvMode !== "compare") state.cctvMode = "grid";
-        renderCctv();
-        syncFullscreenMode();
+
+    function mountModalToActiveFullscreen() {
+      const modal = document.getElementById("modal-backdrop");
+      const fsEl = document.getElementById("fullscreen-cctv");
+      const fsActive = !fsEl.classList.contains("hidden") || document.fullscreenElement === fsEl;
+      if (fsActive) {
+        if (modal.parentElement !== fsEl) fsEl.appendChild(modal);
+      } else {
+        if (modal.parentElement !== document.body) document.body.appendChild(modal);
       }
     }
+
+    function toggleFullscreenCctv(open) {
+      const fsEl = document.getElementById("fullscreen-cctv");
+      fsEl.classList.toggle("hidden", !open);
+      if (open) {
+        state.cctvMode = "grid";
+        renderCctv();
+        syncFullscreenMode();
+        if (fsEl.requestFullscreen && !document.fullscreenElement) {
+          fsEl.requestFullscreen().catch(() => {});
+        }
+      } else {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+        mountModalToActiveFullscreen();
+      }
+    }
+
     if (!state.cctvChannels) {
       state.cctvChannels = Array.from({ length: 12 }, (_, i) => {
         const slot = i + 1;
         const assigned = slot <= 2;
         return {
           slot,
-          label: `DRONE-${String(slot).padStart(2, "0")}`,
-          statusText: assigned ? "영상 예시" : "미할당",
+          label: assigned ? `DRONE-${String(slot).padStart(2, "0")}` : `채널 ${slot}`,
+          statusText: assigned ? "통신중" : "미할당",
           assigned,
-          loc: state.drones[i].location
+          loc: assigned ? state.drones[i].location : "대기 중"
         };
       });
     }
@@ -1334,7 +1596,7 @@
           } else {
             const found = state.drones.find(d => d.id === val);
             ch.label = val;
-            ch.statusText = "영상 예시";
+            ch.statusText = "통신중";
             ch.assigned = true;
             ch.loc = found ? found.location : "교육장 A";
           }
@@ -1344,20 +1606,43 @@
     }
 
     function openCompareFullscreen(enableCompare) {
+      const fsEl = document.getElementById("fullscreen-cctv");
       state.cctvMode = enableCompare ? "compare" : "grid";
-      document.getElementById("fullscreen-cctv").classList.remove("hidden");
+      fsEl.classList.remove("hidden");
+      renderCctv();
       syncFullscreenMode();
+      if (fsEl.requestFullscreen && !document.fullscreenElement) {
+        fsEl.requestFullscreen().catch(() => {});
+      }
     }
+
+    document.addEventListener("fullscreenchange", () => {
+      const fsEl = document.getElementById("fullscreen-cctv");
+      if (!document.fullscreenElement && !fsEl.classList.contains("hidden")) {
+        fsEl.classList.add("hidden");
+      }
+      mountModalToActiveFullscreen();
+    });
 
     function syncFullscreenMode() {
       const isCompare = state.cctvMode === "compare";
-      document.getElementById("fs-cctv-grid").classList.toggle("hidden", isCompare);
-      document.getElementById("fs-compare-grid").classList.toggle("hidden", !isCompare);
-      document.getElementById("fs-paging-controls").classList.toggle("hidden", isCompare);
-      document.getElementById("fs-compare-controls").classList.toggle("hidden", !isCompare);
-      document.getElementById("fs-mode-grid-btn").classList.toggle("btn-primary", !isCompare);
-      document.getElementById("fs-mode-cmp-btn").classList.toggle("btn-primary", isCompare);
-      document.getElementById("fs-title").textContent = isCompare ? "원본 · 클린 화면 비교 (전체화면)" : "CCTV 모니터링 (전체화면)";
+      const fsGrid = document.getElementById("fs-cctv-grid");
+      const cmpGrid = document.getElementById("fs-compare-grid");
+      const gridTopbar = document.getElementById("fs-grid-topbar");
+      const cmpTopbar = document.getElementById("fs-compare-topbar");
+
+      fsGrid.classList.toggle("hidden", isCompare);
+      fsGrid.style.display = isCompare ? "none" : "grid";
+
+      cmpGrid.classList.toggle("hidden", !isCompare);
+      cmpGrid.style.display = isCompare ? "grid" : "none";
+
+      gridTopbar.classList.toggle("hidden", isCompare);
+      gridTopbar.style.display = isCompare ? "none" : "block";
+
+      cmpTopbar.classList.toggle("hidden", !isCompare);
+      cmpTopbar.style.display = isCompare ? "flex" : "none";
+
       if (isCompare) {
         populateCompareSelect();
         renderComparePanel();
@@ -1377,17 +1662,23 @@
       if (!sel.options.length) populateCompareSelect();
       const droneId = sel.value;
       const ch = state.cctvChannels.find(c => c.label === droneId);
+      const droneMeta = state.drones.find(d => d.id === droneId);
       const isAssigned = ch ? ch.assigned : false;
+      const locText = isAssigned ? (ch.loc || (droneMeta && droneMeta.location) || "교육장 A") : "대기 중";
+
+      document.getElementById("fs-compare-drone-sub").textContent = droneId;
+      document.getElementById("fs-compare-location").textContent = `📍 ${locText}`;
       document.getElementById("cmp-raw-title").textContent = `${droneId} / 원본 화면`;
       document.getElementById("cmp-clean-title").textContent = `${droneId} / 클린 화면`;
-      document.getElementById("cmp-raw-status").textContent = isAssigned ? "● 영상 예시" : "● 미할당";
-      document.getElementById("cmp-clean-status").textContent = isAssigned ? "● 영상 예시" : "● 미할당";
+      document.getElementById("cmp-raw-status").textContent = isAssigned ? "● 통신중" : "● 미할당";
+      document.getElementById("cmp-clean-status").textContent = isAssigned ? "● 통신중" : "● 미할당";
       document.getElementById("cmp-raw-status").className = isAssigned ? "cctv-sample-tag" : "cam-unassigned";
       document.getElementById("cmp-clean-status").className = isAssigned ? "cctv-sample-tag" : "cam-unassigned";
 
       ["cmp-raw-feed", "cmp-clean-feed"].forEach((id, idx) => {
         const el = document.getElementById(id);
-        el.className = "cam-feed " + (isAssigned ? "cam-feed-photo" : "cam-feed-empty");
+        const modeClass = idx === 0 ? "cam-feed-raw" : "cam-feed-clean";
+        el.className = "cam-feed " + (isAssigned ? `cam-feed-photo ${modeClass}` : "cam-feed-empty");
         const tag = idx === 0 ? "RAW" : "CLEAN";
         el.innerHTML = isAssigned
           ? `<div class="cam-overlay-top"><span><span class="live-dot"></span>${tag}</span><span>1080p · 30fps</span></div>`
@@ -1417,6 +1708,7 @@
             <div class="cam-card-title">
               <span>${item.label}</span>
               <span class="${item.assigned ? "cctv-sample-tag" : "cam-unassigned"}">● ${item.statusText}</span>
+              <span class="cam-loc-badge">📍 ${item.assigned ? item.loc : "대기 중"}</span>
             </div>
             <button type="button" class="btn btn-sm" onclick="openDroneAssignModal(${item.idx})">드론 변경</button>
           </div>
@@ -1439,10 +1731,9 @@
       `).join("");
       grid.innerHTML = html;
       fsGrid.innerHTML = html;
-      if (isCompare) renderComparePanel();
+      if (state.cctvMode === "compare") renderComparePanel();
     }
 
-    // 작전지 위치 변경
     function renderLocations() {
       document.getElementById("location-drone-tbody").innerHTML = state.drones.map((d, idx) => `
         <tr>
@@ -1464,11 +1755,15 @@
     function applyLocation(idx) {
       const next = document.getElementById("loc-select-" + idx).value;
       state.drones[idx].location = next;
+      state.cctvChannels.forEach(ch => {
+        if (ch.assigned && ch.label === state.drones[idx].id) {
+          ch.loc = next;
+        }
+      });
       renderLocations();
       openModal("custom", "작전지 위치 변경 완료", `${state.drones[idx].id}의 작전지가 <strong>${next}</strong>(으)로 적용되었습니다.`);
     }
 
-    // 작전 상황 보고
     function setReportFilter(f) {
       state.reportFilter = f;
       document.getElementById("report-tab-all").classList.toggle("active", f === "all");
@@ -1565,7 +1860,6 @@
       });
     }
 
-    // 공지사항
     function renderNotices() {
       document.getElementById("notice-list-view").classList.remove("hidden");
       document.getElementById("notice-detail-view").classList.add("hidden");
@@ -1590,7 +1884,6 @@
       `;
     }
 
-    // FAQ
     function renderFaqs() {
       document.getElementById("faq-list-view").classList.remove("hidden");
       document.getElementById("faq-detail-view").classList.add("hidden");
@@ -1615,8 +1908,8 @@
       `;
     }
 
-    // 공통 모달
     function openModal(type, customTitle, customBody, onConfirm) {
+      mountModalToActiveFullscreen();
       const backdrop = document.getElementById("modal-backdrop");
       const titleEl = document.getElementById("modal-title");
       const subtitleEl = document.getElementById("modal-subtitle");
@@ -1680,7 +1973,7 @@
         if (onConfirm) {
           actionsEl.innerHTML = `
             <button class="btn btn-sm" onclick="closeModal()">취소</button>
-            <button class="btn-confirm-teal" id="modal-confirm-btn">적용</button>
+            <button class="btn btn-confirm-teal" id="modal-confirm-btn">적용</button>
           `;
           document.getElementById("modal-confirm-btn").onclick = () => { closeModal(); onConfirm(); };
         } else {

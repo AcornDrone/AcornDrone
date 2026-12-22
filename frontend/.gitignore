@@ -1,6 +1,0 @@
-# Frontend dependencies, build output and caches
-node_modules/
-/dist/
-/build/
-/.vite/
-/coverage/
