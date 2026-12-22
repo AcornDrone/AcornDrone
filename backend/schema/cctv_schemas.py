@@ -43,3 +43,16 @@ class DetailResponse(BaseModel):
     original_url: str
     restored_url: str | None
     detected_url: str | None=None
+    
+
+# request- 안쓰면 router에서 query로 연결
+#api11 request
+class CCTVImageRequest(BaseModel):
+    area_id: int = Field(ge=1, le=999)
+    after: int = Field(default=0, ge=0)
+    limit: int = Field(default=10, ge=1, le=50)
+
+#api12 request
+class DetailRequest(BaseModel):
+    area_id: int = Field(ge=1, le=999)
+    orig_id: str = Field(min_length=1, max_length=8)
