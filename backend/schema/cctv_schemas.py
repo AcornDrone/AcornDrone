@@ -1,8 +1,5 @@
 from pydantic import BaseModel, Field
 from typing import Literal
-from schema.drone_schemas import Drone
-
-from enum import Enum
 
   
 class CCTVImage(BaseModel):
@@ -24,8 +21,9 @@ class AreaSummary(BaseModel):
 class DroneSummary(BaseModel):
     drone_id: str = Field(max_length=7)
     drone_name: str = Field(max_length=50)
-    status: Literal[0,1,2]
     area: AreaSummary | None
+    status: Literal[0,1,2]
+    
   
 ### cctv 탭 초기화면
 class CCTVResponse(BaseModel):

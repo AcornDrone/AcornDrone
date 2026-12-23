@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 
 from core.security import hash_password, verify_password
 
-from schema.auth_schemas import LoginRequest, LoginResponse, LogoutResponse, RegistRequest, RegistResponse, AuthErrorResponse
+from schema.auth_schemas import *
 
 
 import oracledb
