@@ -1,20 +1,20 @@
 # 작전 상황 보고 컨트롤러
 
-from fastapi import APIRouter
-
-
+from fastapi import APIRouter, Depends
+from router.deps import require_login
+from service import report_service
 import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/reports", tags=["reports"])
+router = APIRouter(prefix="/api/reports", tags=["reports"], dependencies=[Depends(require_login)])
 
-@router.get("",operation_id="API-14", summary="작전 보고 목록 조회", response_model=None,
+@router.get("/main", operation_id="API-09", summary="보고서 목록 조회", response_model=None,
             responses={404: {"description": "Reports not found"}},
             openapi_extra={"report_ids": ["user_report_01","admin_report_01"]})
 async def get_reports():
-    pass
+    return report_service.get_reports()
 
 @router.post("",operation_id="API-15", summary="작전 보고 작성", response_model=None,
              responses={404: {"description": "Reports not found"}},
