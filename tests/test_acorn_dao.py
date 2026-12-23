@@ -9,18 +9,21 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
+from dao import cctv_dao, drone_dao
 from dao.auth_dao import AuthDAO
-from dao import faq_repository as faq, notice_repository as notice
-from dao import report_repository as report, user_repository as users
-from dao import drone_repository as drones, zone_repository as zones
-from dao.dashboard_dao import DashboardDAO
+from dao.drone_dao import AreaDAO, DroneDAO
+from dao.member_dao import MemberDAO
+from dao.report_dao import FaqDAO, NoticeDAO, ReportDAO
+
+faq, notice, report = FaqDAO(), NoticeDAO(), ReportDAO()
+users, drones, zones = MemberDAO(), DroneDAO(), AreaDAO()
 
 SCHEMA = """
 CREATE TABLE member(member_no TEXT PRIMARY KEY,password TEXT,name TEXT,gender TEXT,unit_name TEXT,
- rank TEXT,birth_dt TEXT,grade TEXT DEFAULT 'user',approve_account TEXT DEFAULT 'N',
+ rank TEXT,birth_dt TEXT,reg_dt TEXT DEFAULT CURRENT_TIMESTAMP,grade TEXT DEFAULT 'user',approve_account TEXT DEFAULT 'N',
  login_fail_cnt INTEGER DEFAULT 0,account_lock TEXT DEFAULT 'N',death_dt TEXT);
 CREATE TABLE board(board_id INTEGER PRIMARY KEY,member_no TEXT,board_type TEXT,title TEXT,
- content TEXT,del_yn TEXT DEFAULT 'N',mod_dt TEXT);
+ content TEXT,del_yn TEXT DEFAULT 'N',reg_dt TEXT DEFAULT CURRENT_TIMESTAMP,mod_dt TEXT);
 CREATE TABLE attachment(file_id TEXT PRIMARY KEY,board_id INTEGER,file_path TEXT,file_type TEXT,reg_dt TEXT);
 CREATE TABLE drone(drone_id CHAR(16) PRIMARY KEY CHECK(length(drone_id)=16),drone_name TEXT,status INT DEFAULT 0,del_yn TEXT DEFAULT 'N');
 CREATE TABLE drone_status_code(status INT,status_name TEXT);
@@ -105,25 +108,25 @@ class Cases(unittest.TestCase):
         self.conn = Mock()
         self.conn.cursor.side_effect = lambda: Cursor(self.db)
         self.auth = AuthDAO()
-        self.d = DashboardDAO()
+        self.d = DroneDAO()
         self.c = self.conn
         self.auth.do_save(
-            dict(
-                member_no="a",
-                password="hash",
-                name="A",
-                gender="M",
-                unit_name="x",
-                rank="y",
-                birth_dt="2000-01-01",
-                grade="super",
-            ),
+            {
+                "member_no": "a",
+                "password": "hash",
+                "name": "A",
+                "gender": "M",
+                "unit_name": "x",
+                "rank": "y",
+                "birth_dt": "2000-01-01",
+                "grade": "super",
+            },
             self.c,
         )
 
     def test_auth(self):
         self.assertEqual(self.auth.do_select_one("a", self.c)["grade"], "user")
-        self.auth.do_update("a", 5, "N", self.c)
+        self.auth.do_update("a", 5, "Y", self.c)
         self.assertEqual(self.auth.do_select_one("a", self.c)["account_lock"], "Y")
         self.assertEqual(self.auth.do_update("a", 0, "N", self.c), 0)
         self.assertEqual(users.unlock(self.c, "a"), 1)
@@ -158,7 +161,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(users.approve(self.c, "a"), 0)
 
     def test_post(self):
-        f = dict(file_id="file0001", file_path="a.jpg", file_type="image")
+        f = {"file_id": "file0001", "file_path": "a.jpg", "file_type": "image"}
         n = report.insert(self.c, "a", "t", "c", f)["id"]
         self.assertIsNone(report.update(self.c, n, "b", title="bad"))
         self.assertEqual(report.delete_by_id(self.c, n, "b"), 0)
@@ -265,6 +268,74 @@ class Cases(unittest.TestCase):
         self.assertIsNone(item["restored_url"])
         self.assertEqual(item["area"]["img_count"], 0)
         self.assertIsNone(self.d.get_dashboard(self.c, "cbbc4d3d664c4752")["area"])
+
+    def test_service_cctvs(self):
+        rows = cctv_dao.get_cctvs(self.c, limit=4)["drones"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(cctv_dao.get_cctvs(self.c, limit=1)["drones"]), 1)
+        self.assertEqual(set(rows[1]), {"drone_id", "drone_name", "status", "area"})
+        self.assertEqual(rows[1]["area"]["itmes"], [])
+        self.assertEqual(rows[1]["drone_id"], "f415752514d94552")
+        self.db.execute("UPDATE drone SET del_yn='Y'")
+        self.assertEqual(cctv_dao.get_cctvs(self.c), {"drones": []})
+
+    def test_service_dashboard(self):
+        row = drone_dao.get_dashboard(self.c, "f415752514d94552")
+        self.assertEqual(row["areas"]["area_name"], "가")
+        self.assertIsNone(row["capture_time"])
+        self.assertIsNone(drone_dao.get_dashboard(self.c, "missing"))
+        self.assertIsNone(drone_dao.get_dashboard(self.c, "cbbc4d3d664c4752")["areas"])
+
+    def test_service_graph(self):
+        did = "f415752514d94552"
+        self.assertIsNone(drone_dao.get_graph(self.c, did))
+        self.db.executemany(
+            "INSERT INTO object_code VALUES(?,?)", [(i, str(i)) for i in range(7)]
+        )
+        self.db.executescript("""
+        INSERT INTO image VALUES('i1',1,'a','clean','b','2026-12-01 10:00');
+        INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0);
+        """)
+        graph = drone_dao.get_graph(self.c, did)
+        self.assertEqual(graph["times"], ["2026-12-01 10:00:00"])
+        self.assertEqual([x["counts"] for x in graph["series"]], [[1]] + [[0]] * 6)
+
+    def test_service_usage(self):
+        self.assertEqual(drone_dao.get_usage_counts(self.c), {"active": 1, "idle": 1})
+        self.db.execute("UPDATE drone SET del_yn='Y'")
+        self.assertEqual(drone_dao.get_usage_counts(self.c), {"active": 0, "idle": 0})
+
+    def test_member_grade(self):
+        users.do_save(
+            self.c,
+            {
+                "member_no": "b",
+                "password": "hash",
+                "name": "B",
+                "gender": "M",
+                "unit_name": "x",
+                "rank": "y",
+                "birth_dt": "2000-01-01",
+            },
+        )
+        self.assertEqual(self.auth.do_select_one("b", self.c)["grade"], "user")
+        users.update_grade(self.c, "b", "ADMIN")
+        self.assertEqual(self.auth.do_select_one("b", self.c)["grade"], "admin")
+
+    def test_service_board_fields(self):
+        for dao in (faq, notice, report):
+            row = dao.insert(self.c, "a", "title", "body")
+            self.assertEqual(row["board_id"], row["id"])
+            self.assertEqual(row["member_no"], "a")
+            self.assertEqual(row["board_type"], dao.kind)
+            self.assertIsNotNone(row["reg_dt"])
+            self.assertEqual(row["content"], "body")
+
+    def test_service_lock_policy(self):
+        self.auth.do_update("a", 5, "N", self.c)
+        self.assertEqual(self.auth.do_select_one("a", self.c)["account_lock"], "N")
+        self.auth.do_update("a", 6, "Y", self.c)
+        self.assertEqual(self.auth.do_select_one("a", self.c)["account_lock"], "Y")
 
 
 if __name__ == "__main__":

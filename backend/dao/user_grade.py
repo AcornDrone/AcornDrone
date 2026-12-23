@@ -3,7 +3,7 @@
 from enum import Enum, StrEnum
 
 
-class Role(StrEnum):  # (가칭) db/01_drone_db.sql 기준
+class Role(StrEnum):  # db/01_drone_db.sql 기준
     USER = "user"
     ADMIN = "admin"
     SUPER = "super"

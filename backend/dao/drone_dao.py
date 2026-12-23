@@ -2,28 +2,11 @@
 
 from uuid import uuid4
 
-from ._db import execute, has_column, one, query, require
+from . import execute, has_column, one, query, require
+from .cctv_dao import CCTVDAO
 
 
-class DroneDAO:  # (가칭)
-    def _sql(self, conn, *, detailed=False):
-        telemetry = (
-            "d.battery,d.altitude"
-            if has_column(conn, "drone", "battery")
-            else "NULL AS battery,NULL AS altitude"
-        )
-        status_fields = (
-            "d.drone_name,a.area_id,d.status AS status_code,s.status_name"
-            if detailed
-            else "s.status_name AS status"
-        )
-        return f"""SELECT d.drone_id,c.area_name AS sector,{status_fields},
-            {telemetry}
-            FROM drone d JOIN drone_status_code s ON d.status=s.status
-            LEFT JOIN (SELECT drone_id,MIN(area_id) AS area_id FROM area
-                       WHERE del_yn='N' GROUP BY drone_id) a ON d.drone_id=a.drone_id
-            LEFT JOIN area_code c ON a.area_id=c.area_id WHERE d.del_yn='N'"""
-
+class DroneDAO(CCTVDAO):
     def get_all(self, conn):
         return query(conn, self._sql(conn) + " ORDER BY d.drone_id")
 
@@ -133,3 +116,131 @@ class DroneDAO:  # (가칭)
         )
 
     do_save, do_delete = insert, delete_by_id
+
+    def get_dashboard(self, conn, drone_id):
+        item = self.get_drone(conn, drone_id)
+        if item is not None:
+            item["areas"] = item["area"]
+            item["input_url"] = item["video_url"]
+        return item
+
+    def get_graph(self, conn, drone_id):
+        screen = self.get_drone(conn, drone_id)
+        if screen is None:
+            return None
+        rows = query(
+            conn,
+            """SELECT TRUNC(i.cap_dt,'HH24') AS bucket,o.obj_name,COUNT(*) AS cnt
+          FROM area a JOIN image i ON i.area_id=a.area_id
+          JOIN detection t ON t.orig_id=i.orig_id JOIN object_code o ON t.obj_cls=o.obj_cls
+          WHERE a.drone_id=:did AND a.area_id=:aid AND a.del_yn='N'
+          GROUP BY TRUNC(i.cap_dt,'HH24'),o.obj_name ORDER BY bucket,o.obj_name""",
+            {"did": drone_id, "aid": screen["area_id"]},
+        )
+        times = list(dict.fromkeys(r["bucket"] for r in rows))
+        values = {(r["bucket"], r["obj_name"]): r["cnt"] for r in rows}
+        series = [
+            {"label": k, "counts": [values.get((t, k), 0) for t in times]}
+            for k in [
+                o["obj_name"]
+                for o in query(
+                    conn, "SELECT obj_name FROM object_code ORDER BY obj_cls"
+                )
+            ]
+        ]
+        return {
+            "drone_id": drone_id,
+            "result_url": screen["result_url"],
+            "times": times,
+            "series": series,
+            "graph_data": {"time": times, "series": series},
+        }
+
+
+def get_dashboard(conn, drone_id):
+    row = DroneDAO().get_dashboard(conn, drone_id)
+    if row is None:
+        return None
+    return {
+        k: row[k] for k in ("drone_id", "drone_name", "status", "areas", "capture_time")
+    }
+
+
+def get_graph(conn, drone_id):
+    row = DroneDAO().get_graph(conn, drone_id)
+    if row is None or not row["times"]:
+        return None
+    return {k: row[k] for k in ("drone_id", "times", "series")}
+
+
+def get_usage_counts(conn):
+    return DroneDAO().get_active_count(conn)
+
+
+class AreaDAO:
+    def _sql(self, conn):
+        media = "a.media_id" if has_column(conn, "area", "media_id") else "NULL"
+        return f"""SELECT a.area_id AS zone_id,c.area_name AS name,{media} AS media_id
+            FROM area a JOIN area_code c ON a.area_id=c.area_id WHERE a.del_yn='N'"""
+
+    def find_all(self, conn):
+        return query(conn, self._sql(conn) + " ORDER BY a.area_id")
+
+    def _get(self, conn, zone_id):
+        return one(conn, self._sql(conn) + " AND a.area_id=:z", z=zone_id)
+
+    def insert(self, conn, name, media_id):
+        require(conn, "area", "media_id")
+        if not name or media_id is None:
+            raise ValueError("name, media_id 필수")
+        z = one(conn, "SELECT area_code_seq.NEXTVAL AS num FROM dual")["num"]
+        execute(
+            conn, "INSERT INTO area_code(area_id,area_name) VALUES(:z,:n)", z=z, n=name
+        )
+        execute(
+            conn, "INSERT INTO area(area_id,media_id) VALUES(:z,:m)", z=z, m=media_id
+        )
+        return self._get(conn, z)
+
+    def update(self, conn, zone_id, name=None, media_id=None):
+        if name is None and media_id is None:
+            raise ValueError("수정할 값이 없습니다.")
+        if media_id is not None:
+            require(conn, "area", "media_id")
+        if not one(
+            conn,
+            "SELECT area_id FROM area WHERE area_id=:z AND del_yn='N' FOR UPDATE",
+            z=zone_id,
+        ):
+            return None
+        if name is not None:
+            execute(
+                conn,
+                "UPDATE area_code SET area_name=:n WHERE area_id=:z",
+                z=zone_id,
+                n=name,
+            )
+        if media_id is not None:
+            execute(
+                conn,
+                "UPDATE area SET media_id=:m WHERE area_id=:z",
+                z=zone_id,
+                m=media_id,
+            )
+        return self._get(conn, zone_id)
+
+    def delete_by_id(self, conn, zone_id):
+        row = one(
+            conn,
+            "SELECT drone_id FROM area WHERE area_id=:z AND del_yn='N' FOR UPDATE",
+            z=zone_id,
+        )
+        if row is None:
+            return 0
+        if row["drone_id"] is not None:
+            raise ValueError("기체가 배정된 구역입니다.")
+        return execute(
+            conn,
+            "UPDATE area SET del_yn='Y' WHERE area_id=:z AND drone_id IS NULL",
+            z=zone_id,
+        )

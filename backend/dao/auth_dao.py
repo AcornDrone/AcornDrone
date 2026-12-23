@@ -1,6 +1,6 @@
 """API-01~03. 로그아웃 토큰은 기존 auth_service가 관리한다."""
 
-from ._db import execute, one, set_rowfactory
+from . import execute, one, set_rowfactory
 
 
 class AuthDAO:
@@ -36,6 +36,7 @@ class AuthDAO:
         )
 
     def do_update(self, member_no, login_fail_cnt, account_lock, conn):
+        # 잠금 기준은 auth_service의 LOGIN_MAX_FAIL 설정을 따른다.
         if account_lock not in ("N", "Y") or not 0 <= login_fail_cnt <= 9:
             raise ValueError("로그인 실패 횟수 또는 잠금 값 오류")
         return execute(
@@ -43,6 +44,6 @@ class AuthDAO:
             """UPDATE member SET login_fail_cnt=:cnt,account_lock=:locked
             WHERE member_no=:member_no AND account_lock='N' AND death_dt IS NULL""",
             cnt=login_fail_cnt,
-            locked="Y" if login_fail_cnt >= 5 else account_lock,
+            locked=account_lock,
             member_no=member_no,
         )

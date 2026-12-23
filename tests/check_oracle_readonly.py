@@ -6,19 +6,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from core.database import DBConnection
-from dao import (
-    faq_repository,
-    notice_repository,
-    report_repository,
-    user_repository,
-    zone_repository,
-)
-from dao.dashboard_dao import DashboardDAO
-from dao._db import has_column, query
+from dao import has_column, query
+from dao.drone_dao import AreaDAO, DroneDAO
+from dao.member_dao import MemberDAO
+from dao.report_dao import FaqDAO, NoticeDAO, ReportDAO
 
 
 def main():
-    d = DashboardDAO()
+    d = DroneDAO()
     with DBConnection.get_connection() as conn:
         columns = query(
             conn,
@@ -46,14 +41,9 @@ def main():
             )
         if ("DETECTION", "CLEAN_PATH") in found:
             print("주의: 기존 DETECTION.CLEAN_PATH도 남아 있습니다.")
-        for module in (
-            faq_repository,
-            notice_repository,
-            report_repository,
-            user_repository,
-        ):
-            print(module.__name__, module.find_page(conn, page_size=1)["total"])
-        print("구역 수", len(zone_repository.find_all(conn)))
+        for dao in (FaqDAO(), NoticeDAO(), ReportDAO(), MemberDAO()):
+            print(type(dao).__name__, dao.find_page(conn, page_size=1)["total"])
+        print("구역 수", len(AreaDAO().find_all(conn)))
         print("사용 현황", d.get_active_count(conn))
         rows = d.get_drones(conn)
         print("화면 수", len(rows))

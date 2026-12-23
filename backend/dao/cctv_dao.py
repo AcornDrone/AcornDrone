@@ -1,10 +1,27 @@
 """API-09~12. 최신 프레임과 그 프레임의 최신 복원 결과를 선택한다."""
 
-from ._db import query
-from .drone_dao import DroneDAO
+from . import has_column, query
 
 
-class CCTVDAO(DroneDAO):  # (가칭)
+class CCTVDAO:
+    def _sql(self, conn, *, detailed=False):
+        telemetry = (
+            "d.battery,d.altitude"
+            if has_column(conn, "drone", "battery")
+            else "NULL AS battery,NULL AS altitude"
+        )
+        status_fields = (
+            "d.drone_name,a.area_id,d.status AS status_code,s.status_name"
+            if detailed
+            else "s.status_name AS status"
+        )
+        return f"""SELECT d.drone_id,c.area_name AS sector,{status_fields},
+            {telemetry}
+            FROM drone d JOIN drone_status_code s ON d.status=s.status
+            LEFT JOIN (SELECT drone_id,MIN(area_id) AS area_id FROM area
+                       WHERE del_yn='N' GROUP BY drone_id) a ON d.drone_id=a.drone_id
+            LEFT JOIN area_code c ON a.area_id=c.area_id WHERE d.del_yn='N'"""
+
     def _screens(self, conn, drone_id=None):
         clause = "" if drone_id is None else " AND d.drone_id=:did"
         sql = f"""WITH fleet AS ({self._sql(conn, detailed=True)} {clause}),
@@ -51,7 +68,7 @@ class CCTVDAO(DroneDAO):  # (가칭)
                 }
         return rows
 
-    def get_images(self, conn, area_id, after=0, limit=10):  # (가칭) CCTVImageRequest
+    def get_images(self, conn, area_id, after=0, limit=10):
         """최신 이미지부터 순번을 매긴다. 구역 접근 권한은 서비스가 확인한다."""
         if after < 0 or not 1 <= limit <= 50:
             raise ValueError("after는 0 이상, limit은 1~50이어야 합니다.")
@@ -108,4 +125,13 @@ class CCTVDAO(DroneDAO):  # (가칭)
         return {"slots": slots}
 
 
-CctvDAO = CCTVDAO  # (가칭)
+CctvDAO = CCTVDAO
+
+
+def get_cctvs(conn, limit=4):
+    """hyn CCTVResponse에 맞춰 배치되지 않은 기체도 포함한다."""
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit은 양의 정수여야 합니다.")
+    rows = CCTVDAO().get_drones(conn)
+    fields = ("drone_id", "drone_name", "status", "area")
+    return {"drones": [{key: row[key] for key in fields} for row in rows[:limit]]}
