@@ -14,12 +14,38 @@ from dao import (
     zone_repository,
 )
 from dao.dashboard_dao import DashboardDAO
-from dao._db import has_column
+from dao._db import has_column, query
 
 
 def main():
     d = DashboardDAO()
     with DBConnection.get_connection() as conn:
+        columns = query(
+            conn,
+            """SELECT table_name, column_name, data_type, char_length
+            FROM user_tab_cols WHERE (table_name IN ('DRONE','AREA','MEMBER_DRONE')
+            AND column_name='DRONE_ID') OR (table_name IN ('IMAGE','DETECTION')
+            AND column_name='CLEAN_PATH')""",
+        )
+        found = {
+            (r["table_name"], r["column_name"]): (r["data_type"], r["char_length"])
+            for r in columns
+        }
+        print("ERD 검사", found)
+        for table in ("DRONE", "AREA", "MEMBER_DRONE"):
+            key = (table, "DRONE_ID")
+            if table == "MEMBER_DRONE" and key not in found:
+                continue
+            if found.get(key) != ("CHAR", 16):
+                raise SystemExit(
+                    f"{table}.DRONE_ID가 CHAR(16)이 아닙니다. DB 담당자에게 적용 상태를 확인하세요."
+                )
+        if ("IMAGE", "CLEAN_PATH") not in found:
+            raise SystemExit(
+                "IMAGE.CLEAN_PATH가 없습니다. 변경된 ERD 적용 여부를 확인하세요."
+            )
+        if ("DETECTION", "CLEAN_PATH") in found:
+            print("주의: 기존 DETECTION.CLEAN_PATH도 남아 있습니다.")
         for module in (
             faq_repository,
             notice_repository,

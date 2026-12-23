@@ -22,17 +22,17 @@ CREATE TABLE member(member_no TEXT PRIMARY KEY,password TEXT,name TEXT,gender TE
 CREATE TABLE board(board_id INTEGER PRIMARY KEY,member_no TEXT,board_type TEXT,title TEXT,
  content TEXT,del_yn TEXT DEFAULT 'N',mod_dt TEXT);
 CREATE TABLE attachment(file_id TEXT PRIMARY KEY,board_id INTEGER,file_path TEXT,file_type TEXT,reg_dt TEXT);
-CREATE TABLE drone(drone_id TEXT PRIMARY KEY,drone_name TEXT,status INT DEFAULT 0,del_yn TEXT DEFAULT 'N');
+CREATE TABLE drone(drone_id CHAR(16) PRIMARY KEY CHECK(length(drone_id)=16),drone_name TEXT,status INT DEFAULT 0,del_yn TEXT DEFAULT 'N');
 CREATE TABLE drone_status_code(status INT,status_name TEXT);
 CREATE TABLE area_code(area_id INTEGER PRIMARY KEY,area_name TEXT);
-CREATE TABLE area(area_id INTEGER PRIMARY KEY,drone_id TEXT,del_yn TEXT DEFAULT 'N');
-CREATE TABLE image(orig_id TEXT,area_id INT,orig_path TEXT,det_path TEXT,cap_dt TEXT);
-CREATE TABLE detection(orig_id TEXT,clean_path TEXT,det_id INT,det_dt TEXT,obj_cls INT);
+CREATE TABLE area(area_id INTEGER PRIMARY KEY,drone_id CHAR(16),del_yn TEXT DEFAULT 'N');
+CREATE TABLE image(orig_id TEXT,area_id INT,orig_path TEXT,clean_path TEXT NOT NULL,det_path TEXT,cap_dt TEXT);
+CREATE TABLE detection(orig_id TEXT,det_id INT,det_dt TEXT,obj_cls INT);
 CREATE TABLE object_code(obj_cls INT,obj_name TEXT);
 INSERT INTO drone_status_code VALUES(0,'미사용'),(1,'사용중'),(2,'복귀중');
-INSERT INTO drone(drone_id,status) VALUES('D1',2),('D2',0);
+INSERT INTO drone(drone_id,drone_name,status) VALUES('f415752514d94552','가호',2),('cbbc4d3d664c4752','나호',0);
 INSERT INTO area_code VALUES(1,'가'),(2,'나');
-INSERT INTO area(area_id,drone_id) VALUES(1,'D1'),(2,NULL);
+INSERT INTO area(area_id,drone_id) VALUES(1,'f415752514d94552'),(2,NULL);
 CREATE TABLE user_tab_cols(table_name TEXT,column_name TEXT);
 """
 EXTRA = """
@@ -46,7 +46,7 @@ ALTER TABLE drone ADD specs TEXT;
 ALTER TABLE drone ADD battery INT;
 ALTER TABLE drone ADD altitude INT;
 ALTER TABLE area ADD media_id INT;
-CREATE TABLE member_drone(member_no TEXT,drone_id TEXT);
+CREATE TABLE member_drone(member_no TEXT,drone_id CHAR(16));
 INSERT INTO user_tab_cols SELECT UPPER(m.name),UPPER(p.name)
 FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type='table';
 """
@@ -78,7 +78,7 @@ class Cursor:
         )
         sql = re.sub(r" KEEP\s*\(DENSE_RANK LAST ORDER BY [^)]*\)", "", sql)
         sql = re.sub(r"TRUNC\(MONTHS_BETWEEN.*?/12\)", "42", sql)
-        sql = sql.replace("TRUNC(i.cap_dt,'HH24')", "substr(i.cap_dt,1,13)")
+        sql = sql.replace("TRUNC(i.cap_dt,'HH24')", "substr(i.cap_dt,1,13)||':00:00'")
         sql = re.sub(r"SELECT \w+\.NEXTVAL AS num FROM dual", "SELECT 3 AS num", sql)
         sql = sql.replace(" RETURNING board_id INTO :new_id", "")
         var = params.pop("new_id", None)
@@ -186,11 +186,13 @@ class Cases(unittest.TestCase):
         with self.assertRaises(ValueError):
             zones.delete_by_id(self.c, 1)
         with self.assertRaises(ValueError):
-            drones.update_demo_zone(self.c, "D2", 1)
-        self.assertEqual(drones.update_demo_zone(self.c, "D1", 2)["sector"], "나")
+            drones.update_demo_zone(self.c, "cbbc4d3d664c4752", 1)
+        self.assertEqual(
+            drones.update_demo_zone(self.c, "f415752514d94552", 2)["sector"], "나"
+        )
         self.assertEqual(zones.delete_by_id(self.c, 1), 1)
         self.assertEqual(len(zones.find_all(self.c)), 1)
-        self.assertEqual(drones.delete_by_id(self.c, "D2"), 1)
+        self.assertEqual(drones.delete_by_id(self.c, "cbbc4d3d664c4752"), 1)
 
     def test_extension(self):
         with self.assertRaises(RuntimeError):
@@ -200,6 +202,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(zones.update(self.c, z, media_id=11)["media_id"], 11)
         d = drones.insert(self.c, "SERIAL", z, "spec")
         self.assertEqual(d["sector"], "새 구역")
+        self.assertRegex(d["drone_id"], r"^[0-9a-f]{16}$")
         with self.assertRaises(ValueError):
             drones.delete_by_id(self.c, d["drone_id"])
 
@@ -208,13 +211,60 @@ class Cases(unittest.TestCase):
         self.assertEqual(len(self.d.get_cctv_slots(self.c)["slots"]), 4)
         self.assertIsNone(self.d.get_drone(self.c, "none"))
         self.db.executescript("""
-        INSERT INTO image VALUES('i1',1,'a','b','2026-12-01 10:00'),('i2',1,'c','d','2026-12-01 11:00');
-        INSERT INTO detection VALUES('i2','clean',1,'2026-12-01 11:01',0);
+        INSERT INTO image VALUES('i1',1,'a','old','b','2026-12-01 10:00'),('i2',1,'c','clean','d','2026-12-01 11:00');
+        INSERT INTO detection VALUES('i2',1,'2026-12-01 11:01',0);
         INSERT INTO object_code VALUES(0,'sample'),(1,'other');
         """)
-        self.assertEqual(self.d.get_dashboard(self.c, "D1")["restored_url"], "clean")
-        self.assertEqual(self.d.get_details(self.c, "D1")["original_url"], "c")
-        self.assertEqual(self.d.get_graph(self.c, "D1")["series"][0]["counts"], [1])
+        self.assertEqual(
+            self.d.get_dashboard(self.c, "f415752514d94552")["restored_url"], "clean"
+        )
+        self.assertEqual(
+            self.d.get_details(self.c, "f415752514d94552")["original_url"], "c"
+        )
+        self.assertEqual(
+            self.d.get_graph(self.c, "f415752514d94552")["series"][0]["counts"], [1]
+        )
+
+    def test_image_without_detection(self):
+        self.db.execute(
+            "INSERT INTO image VALUES('i9',1,'raw','clean-only','result','2026-12-01 11:00')"
+        )
+        row = self.d.get_dashboard(self.c, "f415752514d94552")
+        self.assertEqual(row["restored_url"], "clean-only")
+        self.assertEqual(row["area"]["items"][0]["restored_url"], "clean-only")
+        self.assertEqual(row["status"], 2)
+        self.assertEqual(row["drone"]["status"], "복귀중")
+
+    def test_image_page(self):
+        self.db.executescript("""
+        INSERT INTO image VALUES('i1',1,'a','clean1','x','2026-12-01 10:00'),('i2',1,'b','clean2','y','2026-12-01 10:00');
+        INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0),('i1',2,'2026-12-01 10:02',1);
+        """)
+        self.assertEqual(
+            self.d.get_details(self.c, "f415752514d94552")["restored_url"], "clean2"
+        )
+        self.assertEqual(
+            self.d.get_images(self.c, 1, 1, 1)[0]["restored_url"], "clean1"
+        )
+        self.assertEqual(self.d.get_images(self.c, 1, 2, 1), [])
+
+    def test_id_validation(self):
+        self.db.executescript(EXTRA)
+        for value in ("drone01", "Z" * 16, "a" * 17):
+            with self.assertRaises(ValueError):
+                drones.insert(self.c, "sn", 2, "spec", drone_id=value)
+        self.assertEqual(
+            drones.insert(self.c, "sn", 2, "spec", drone_id="abcdef1234567890")[
+                "drone_id"
+            ],
+            "abcdef1234567890",
+        )
+
+    def test_no_frame(self):
+        item = self.d.get_dashboard(self.c, "f415752514d94552")
+        self.assertIsNone(item["restored_url"])
+        self.assertEqual(item["area"]["img_count"], 0)
+        self.assertIsNone(self.d.get_dashboard(self.c, "cbbc4d3d664c4752")["area"])
 
 
 if __name__ == "__main__":

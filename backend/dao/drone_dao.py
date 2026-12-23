@@ -1,16 +1,23 @@
 """API-06~09,13,28,29. 실제 기체 제어 없이 DB의 데모 배치를 변경한다."""
 
+from uuid import uuid4
+
 from ._db import execute, has_column, one, query, require
 
 
 class DroneDAO:  # (가칭)
-    def _sql(self, conn):
+    def _sql(self, conn, *, detailed=False):
         telemetry = (
             "d.battery,d.altitude"
             if has_column(conn, "drone", "battery")
             else "NULL AS battery,NULL AS altitude"
         )
-        return f"""SELECT d.drone_id,c.area_name AS sector,s.status_name AS status,
+        status_fields = (
+            "d.drone_name,a.area_id,d.status AS status_code,s.status_name"
+            if detailed
+            else "s.status_name AS status"
+        )
+        return f"""SELECT d.drone_id,c.area_name AS sector,{status_fields},
             {telemetry}
             FROM drone d JOIN drone_status_code s ON d.status=s.status
             LEFT JOIN (SELECT drone_id,MIN(area_id) AS area_id FROM area
@@ -88,8 +95,14 @@ class DroneDAO:  # (가칭)
         if not serial_no or not specs:
             raise ValueError("serial_no, specs 필수")
         if drone_id is None:
-            num = one(conn, "SELECT dao_drone_seq.NEXTVAL AS num FROM dual")["num"]
-            drone_id = f"D{num:06d}"
+            # 팀의 CHAR(16) 시드 데이터와 같은 UUID4 앞 16자리
+            drone_id = uuid4().hex[:16]
+        if (
+            not isinstance(drone_id, str)
+            or len(drone_id) != 16
+            or any(ch not in "0123456789abcdefABCDEF" for ch in drone_id)
+        ):
+            raise ValueError("drone_id는 16자리 16진수 문자열이어야 합니다.")
         execute(
             conn,
             """INSERT INTO drone(drone_id,drone_name,serial_no,specs)

@@ -9,7 +9,7 @@ ALTER TABLE member ADD (
 );
 CREATE TABLE member_drone (
   member_no VARCHAR2(11) REFERENCES member(member_no),
-  drone_id VARCHAR2(7) REFERENCES drone(drone_id),
+  drone_id CHAR(16) REFERENCES drone(drone_id),
   CONSTRAINT pk_member_drone PRIMARY KEY(member_no,drone_id)
 );
 ALTER TABLE drone ADD (
@@ -22,16 +22,12 @@ ALTER TABLE area ADD (media_id NUMBER(10) INVISIBLE);
 -- 외부 미디어 식별자. 파일 ID와 경로 매칭은 파일 관리 서비스에서 담당한다.
 DECLARE
   next_area NUMBER;
-  next_drone NUMBER;
 BEGIN
   SELECT NVL(MAX(area_id),0)+1 INTO next_area FROM area_code;
-  SELECT NVL(MAX(TO_NUMBER(SUBSTR(drone_id,2))),0)+1 INTO next_drone
-    FROM drone WHERE REGEXP_LIKE(drone_id,'^D[0-9]{6}$');
-  IF next_area>999 OR next_drone>999999 THEN
+  IF next_area>999 THEN
     RAISE_APPLICATION_ERROR(-20001,'ID 범위를 먼저 검토하세요.');
   END IF;
   EXECUTE IMMEDIATE 'CREATE SEQUENCE area_code_seq START WITH '||next_area||' MAXVALUE 999 NOCYCLE NOCACHE';
-  EXECUTE IMMEDIATE 'CREATE SEQUENCE dao_drone_seq START WITH '||next_drone||' MAXVALUE 999999 NOCYCLE NOCACHE';
 END;
 /
 

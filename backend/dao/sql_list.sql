@@ -12,4 +12,9 @@ SELECT d.drone_id,c.area_name,s.status_name FROM drone d
  LEFT JOIN area_code c ON c.area_id=a.area_id WHERE d.del_yn='N';
 SELECT drone_id, COUNT(*) AS cnt FROM area WHERE del_yn='N' AND drone_id IS NOT NULL
  GROUP BY drone_id HAVING COUNT(*)>1;
-SELECT sequence_name FROM user_sequences WHERE sequence_name IN ('AREA_CODE_SEQ','DAO_DRONE_SEQ');
+SELECT sequence_name FROM user_sequences WHERE sequence_name = 'AREA_CODE_SEQ';
+
+SELECT table_name, column_name, data_type, char_length
+FROM user_tab_cols
+WHERE (table_name IN ('DRONE','AREA','MEMBER_DRONE') AND column_name='DRONE_ID')
+   OR (table_name IN ('IMAGE','DETECTION') AND column_name='CLEAN_PATH');

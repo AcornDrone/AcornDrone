@@ -20,9 +20,9 @@ class DashboardDAO(CCTVDAO):  # (가칭)
             """SELECT TRUNC(i.cap_dt,'HH24') AS bucket,o.obj_name,COUNT(*) AS cnt
           FROM area a JOIN image i ON i.area_id=a.area_id
           JOIN detection t ON t.orig_id=i.orig_id JOIN object_code o ON t.obj_cls=o.obj_cls
-          WHERE a.drone_id=:did AND a.del_yn='N'
+          WHERE a.drone_id=:did AND a.area_id=:aid AND a.del_yn='N'
           GROUP BY TRUNC(i.cap_dt,'HH24'),o.obj_name ORDER BY bucket,o.obj_name""",
-            {"did": drone_id},
+            {"did": drone_id, "aid": screen["area_id"]},
         )
         times = list(dict.fromkeys(r["bucket"] for r in rows))
         values = {(r["bucket"], r["obj_name"]): r["cnt"] for r in rows}
