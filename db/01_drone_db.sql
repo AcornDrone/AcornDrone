@@ -40,7 +40,7 @@ CREATE TABLE weather_code (
     CONSTRAINT pk_weather_code PRIMARY KEY (wet_cls)
 );
 COMMENT ON TABLE  weather_code          IS '악천후 탐지 분류';
-COMMENT ON COLUMN weather_code.wet_cls  IS '환경 분류 번호 (0,1,2...)';
+COMMENT ON COLUMN weather_code.wet_cls  IS '환경 분류 번호 (분류 모델 출력 번호)';
 COMMENT ON COLUMN weather_code.wet_name IS '환경 분류명';
 
 -- 객체 분류
