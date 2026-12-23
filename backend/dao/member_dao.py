@@ -1,566 +1,229 @@
+"""AcornDrone 회원 DAO. 서비스에서 DBConnection.get_connection()으로 얻은
+연결을 첫 인자로 전달하고 commit, rollback, close도 서비스에서 처리한다.
+회원 조회는 AuthDAO와 같이 소문자 키의 dict를 반환한다.
+회원 가입 및 비밀번호 변경 시 호출자가 해시한 password만 전달한다.
+"""
+
+from collections.abc import Mapping
+from datetime import date
+
 import oracledb
-from db_connection import DBConnection
-from member_dto import MemberDTO
-from search_dto import SearchDTO
-from user_grade import UserGrade
 
 
-# 세로 편집  : ALT+Shift 마우스로 세로 드래그
-# 메서드 목록 : ctrl+Shift+o
-# 현재 환면   : ctrl+\
-# 특정 라인(줄) 번호로 이동:  ctrl + G , 라인번호
-# 대소문자 변환: Ctrl + Shift + P
-#              + Transform to Lowercase
-#              + Transform to Uppercase
+def _values(obj):
+    """dict 또는 필드가 속성으로 정의된 DTO를 읽는다."""
+    return obj if isinstance(obj, Mapping) else vars(obj)
+
+
+def _number(member):
+    if isinstance(member, str):
+        value = member
+    else:
+        fields = _values(member)
+        value = fields.get("member_no", fields.get("user_id"))
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("member_no가 필요합니다.")
+    return value
+
+
+def _fields(member, keys):
+    values = _values(member)
+    missing = [key for key in keys if key != "member_no" and values.get(key) is None]
+    if missing:
+        raise ValueError("필수 회원 정보 누락: " + ", ".join(missing))
+    return {key: _number(member) if key == "member_no" else values[key] for key in keys}
+
+
 class MemberDAO:
-    """회원관리 DAO"""
-    
+    """member 테이블 접근. 변경 메서드는 처리한 행 수를 반환한다."""
+
+    _PROFILE = (
+        "member_no", "grade", "approve_account", "account_lock",
+        "login_fail_cnt", "name", "unit_name", "rank", "gender",
+        "birth_dt", "reg_dt", "death_dt",
+    )
+
     @staticmethod
     def set_rowfactory(cursor):
-        """컬럼명 추출,Tuple -> Dictionary 변환 """
-        
-        # 컬럼 메타데이터: 컬럼명 추출
-        columns = [ column[0].lower() for column in cursor.description]
-        print("columns:",columns)
-        # Tuple -> Dictionary 변환    
-        cursor.rowfactory = lambda *args: dict(zip(columns, args))
-        
-    
-    
-    def save_all(self,save_count:int)->int:
-        """ row_count만큼 데이터 생성 """
+        columns = [item[0].lower() for item in cursor.description]
+        cursor.rowfactory = lambda *row: dict(zip(columns, row, strict=True))
+
+    @staticmethod
+    def _execute(conn: oracledb.Connection, sql: str, **params: object) -> int:
+        with conn.cursor() as cursor:
+            cursor.execute(sql, params)
+            return cursor.rowcount
+
+    def do_save(self, conn: oracledb.Connection, member: object) -> int:  # (가칭)
+        """일반 회원 가입. 권한과 승인 상태는 가입 요청에서 받지 않는다."""
         sql = """
-            INSERT INTO MEMBER
-            select 'user'||level as user_id,
-                '박지훈'||level as name,
-                '4321a'as password,
-                TRUNC(DBMS_RANDOM.VALUE(0,101)) login,
-                TRUNC(DBMS_RANDOM.VALUE(0,61))  RECOMMEND,
-                DECODE( MOD(LEVEL,3),0,10,
-                                    1,20,
-                                    2,30) as GRADE,
-                'jihun'|| LEVEL || '@gmail.com' as EMAIL,
-                SYSDATE+1 - trunc(level/60*60) as reg_dt
-            from DUAL
-            connect by level <=:save_count  
+            INSERT INTO member (
+                member_no, password, grade, approve_account, account_lock,
+                login_fail_cnt, name, unit_name, rank, gender, birth_dt, reg_dt
+            ) VALUES (
+                :member_no, :password, 'USER', 'N', 'N',
+                0, :name, :unit_name, :rank, :gender, :birth_dt, SYSDATE
+            )
         """
-        
-        row_count = 0
-        with DBConnection.get_connection() as conn:
-            try:
-                with conn.cursor() as cursor:
-                    print("# 2. Cursor 생성 cursor:", cursor)
-                    print("# 3. SQL: ", sql)
-                    print("# 3.1 save_count: ", save_count)
-                    
-                    cursor.execute(sql,{"save_count": save_count})
-                    
-                    row_count=cursor.rowcount
-                    print("# 3. 처리 건수 cursor.rowcount:", row_count)
-                    
-                    conn.commit()    
-                    print("# 4 commit")
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:",e)
-                if conn is not None:
-                    conn.rollback();
-                
-                raise    
-        
-        return row_count
-    
-    def delete_all(self)->int:
-        """회원전체 삭제
-        Return : int
+        fields = ("member_no", "password", "name", "unit_name", "rank", "gender", "birth_dt")
+        return self._execute(conn, sql, **_fields(member, fields))
+
+    def do_select_one(self, conn: oracledb.Connection, member_no: object) -> dict | None:  # (가칭)
+        """군번으로 회원 한 명을 조회한다. 비밀번호는 제외한다."""
+        sql = f"SELECT {', '.join(self._PROFILE)} FROM member WHERE member_no = :member_no"
+        with conn.cursor() as cursor:
+            cursor.execute(sql, member_no=_number(member_no))
+            self.set_rowfactory(cursor)
+            return cursor.fetchone()
+
+    def get_all(self, conn: oracledb.Connection) -> list[dict]:
+        with conn.cursor() as cursor:
+            cursor.execute(f"SELECT {', '.join(self._PROFILE)} FROM member "
+                           "ORDER BY reg_dt DESC, member_no")
+            self.set_rowfactory(cursor)
+            return cursor.fetchall()
+
+    def do_retrieve(
+        self, conn: oracledb.Connection, search=None, page_size: int = 10,
+        *, page_no: int = 1
+    ) -> list[dict]:
+        """do_retrieve(conn, search)와 기존 (conn, page_no, page_size) 지원.
+        search_div는 10 군번, 20 이름이며 검색어로 시작하는 행을 찾는다.
         """
-        sql = """
-            delete from member      
-        """
-        row_count = 0
-        with DBConnection.get_connection() as conn:            
-            try:
-                # 1. 데이터 베이스 연결
-                # 2. Cursor생성
-                with conn.cursor() as cursor:
-                    print("# 2. Cursor 생성 cursor:", cursor)
-
-                    print("# 3. SQL: ", sql)
-
-                    # 3. SQL 실행
-                    cursor.execute(sql)
-
-                    row_count = cursor.rowcount
-                    print("# 3. 처리 건수 cursor.rowcount:", row_count)
-                    # 4. 트랜잭션 확정
-                    conn.commit()
-
-                    print("# 4 commit")
-
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                if conn is not None:
-                    conn.rollback()
-                    print("rollback")
-                raise 
-                    
-
-        return row_count        
-        
-    
-    def do_retrieve(self, search: SearchDTO) -> list[MemberDTO]:
-        """회원 목록 페이징"""
-
-        # 회원 목록 리스트
-        members: list[MemberDTO] = []
-
-        # 페이징 파라미터 검증
-        if search.page_no < 1 or search.page_size < 1:
-            raise ValueError("페이지 번화와 크기는 1이상이어야 합니다.")
-
-        # 바인딩 변수 할당
-        params = {"page_size": search.page_size, "page_no": search.page_no}
-
-        # 동적 where 조건 생성
-        where_sql = ""
-
-        search_word = search.search_word  # 검색어
-
-        if search.search_div not in ("", "10", "20"):
-            raise ValueError("잘못된 검색 구분입니다.")
-
-        if search_word:
-            # 아이디 검색
-            if search.search_div == "10":
-                where_sql = """
-                    WHERE user_id LIKE :search_word
-                """
-
-                params["search_word"] = search_word + "%"
-
-            # 이름 검색
-            elif search.search_div == "20":
-                where_sql = """
-                    WHERE name LIKE :search_word
-                """
-
-                params["search_word"] = search_word + "%"
-
-        print("where_sql:", where_sql)
-        # 동적 sql 생성
+        if isinstance(search, int):
+            page_no = search
+            search = None
+        options = {} if search is None else _values(search)
+        page_no = options.get("page_no", page_no)
+        page_size = options.get("page_size", page_size)
+        if page_no < 1 or page_size < 1:
+            raise ValueError("페이지 번호와 페이지 크기는 1 이상이어야 합니다.")
+        div = options.get("search_div") or ""
+        word = options.get("search_word") or ""
+        columns = {"10": "member_no", "20": "name"}
+        if div and div not in columns:
+            raise ValueError("검색 구분은 10(군번) 또는 20(이름)입니다.")
+        params = {"start_row": (page_no - 1) * page_size, "page_size": page_size}
+        where = ""
+        if word:
+            if not div:
+                raise ValueError("검색어를 입력하면 검색 구분도 지정해야 합니다.")
+            where = f"WHERE INSTR({columns[div]}, :search_word) = 1"
+            params["search_word"] = word
         sql = f"""
-            SELECT A.*,B.*
-            FROM(
-                SELECT TT1.RNUM NO,
-                        TT1.user_id,
-                        tt1.name,
-                        tt1.password,
-                        tt1.login,
-                        tt1.recommend,
-                        tt1.grade,
-                        tt1.email,
-                        DECODE( TO_CHAR(SYSDATE,'YYYYMMDD'), TO_CHAR(tt1.reg_dt,'YYYYMMDD')
-                                                           , TO_CHAR(tt1.reg_dt,'HH24:MI')
-                                                           , TO_CHAR(tt1.reg_dt,'YYYY/MM/DD')) reg_dt
-                FROM( 
-                    SELECT ROWNUM AS RNUM, T1.*
-                    FROM( 
-                        SELECT *
-                        FROM MEMBER
-                        {where_sql}
-                        ORDER BY reg_dt DESC
-                    )T1
-                    WHERE ROWNUM <=:page_size * (:page_no - 1) + :page_size
-                )TT1
-                WHERE RNUM >= :page_size * (:page_no - 1) + 1 
-            )A CROSS JOIN (
-                SELECT COUNT(*) total_cnt
-                FROM MEMBER
-                {where_sql}
-            )B                
+            SELECT {', '.join(self._PROFILE)},
+                   ROW_NUMBER() OVER (ORDER BY reg_dt DESC, member_no) AS no,
+                   COUNT(*) OVER () AS total_cnt
+              FROM member
+              {where}
+             ORDER BY reg_dt DESC, member_no
+             OFFSET :start_row ROWS FETCH NEXT :page_size ROWS ONLY
         """
+        with conn.cursor() as cursor:
+            cursor.execute(sql, params)
+            self.set_rowfactory(cursor)
+            return cursor.fetchall()
 
-        # 1. 데이터베이스 연결
-        with DBConnection.get_connection() as conn:
-            try:
-                # 2. Cursor 생성
-                with conn.cursor() as cursor:
-                    print("# 1. SQL:\n", sql)
-                    print("# 2. Param:", params)
-                    # 3. SQL 실행
-                    cursor.execute(sql, params)
+    def get_count(self, conn: oracledb.Connection) -> int:  # (가칭)
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM member")
+            return cursor.fetchone()[0]
 
-                    self.set_rowfactory(cursor)
+    def check_member_no(self, conn: oracledb.Connection, member_no: str) -> bool:  # (가칭)
+        """이미 등록된 군번이면 True를 반환한다."""
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM member WHERE member_no = :member_no", member_no=member_no)
+            return cursor.fetchone() is not None
 
-                    # 4. 조회결과
-                    rows = cursor.fetchall()
-
-                    # 4.1 MemberDTO 변환
-
-                    # 리스트 내포로 단순화
-                    # members = [  MemberDTO(**row) for row in rows]
-
-                    for row in rows:
-                        # MemberDTO 변환
-                        member = MemberDTO(
-                            no=row["no"],
-                            user_id=row["user_id"],
-                            name=row["name"],
-                            password=row["password"],
-                            login=row["login"],
-                            recommend=row["recommend"],
-                            grade=UserGrade.from_code(row["grade"]),
-                            email=row["email"],
-                            reg_dt=row["reg_dt"],
-                            total_cnt=row["total_cnt"]
-                        )
-                        members.append(member)
-
-                    print("# 3. 조회건수: ", len(members))
-            except oracledb.Error as e:
-                print("데이터 베이스 오류: ", e)
-                raise
-
-        return members
-
-    def get_all(self) -> list[MemberDTO]:
-        """전체 회원 조회"""
+    def do_update(self, conn: oracledb.Connection, member: object) -> int:  # (가칭)
+        """기본 인적 사항을 일괄 수정한다."""
         sql = """
-            select user_id,
-                name,
-                password, 
-                login,
-                recommend,
-                grade,
-                email,                
-                to_char(
-                    reg_dt,
-                    'YYYY/MM/DD HH24:MI:SS'
-                ) reg_dt
-            from member
-            order by user_id       
-       """
-        members: list[MemberDTO] = []
-        # 1. 데이터베이스 연결
-        with DBConnection.get_connection() as conn:
-            try:
-                # 2. Cursor 생성
-                with conn.cursor() as cursor:
-                    print("# 1. conn: ", conn)
-                    print("# 2. cursor: ", cursor)
-                    print("# 3. SQL: ", sql)
-
-                    # 3. SQL 실행
-                    cursor.execute(sql)
-
-                    self.set_rowfactory(cursor)
-
-                    # 4. 전체 결과 조회
-                    rows = cursor.fetchall()
-
-                    # 4.1 조회결과를 MemberDTO 변환
-                    for row in rows:
-                        # MemberDTO 변환
-                        member = MemberDTO(
-                            #no=row["no"],
-                            no=0,
-                            user_id=row["user_id"],
-                            name=row["name"],
-                            password=row["password"],
-                            login=row["login"],
-                            recommend=row["recommend"],
-                            grade=UserGrade.from_code(row["grade"]),
-                            email=row["email"],
-                            reg_dt=row["reg_dt"],
-                            total_cnt=0
-                            #total_cnt=row["total_cnt"]
-                        )
-
-                        # 리스트에 추가
-                        members.append(member)
-
-                    # 4.2 조회건수
-                    print(f"조회건수:{len(members)}")
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                raise
-
-        return members
-
-    def get_count(self) -> int:
-        """전체 회원 수 조회"""
-        sql = """
-         SELECT COUNT(*) CNT 
-          FROM MEMBER
+            UPDATE member
+               SET name = :name, unit_name = :unit_name, rank = :rank,
+                   gender = :gender, birth_dt = :birth_dt
+             WHERE member_no = :member_no
         """
+        fields = ("member_no", "name", "unit_name", "rank", "gender", "birth_dt")
+        return self._execute(conn, sql, **_fields(member, fields))
 
-        count = 0
-        # 1. 데이터베이스 연결
-        with DBConnection.get_connection() as conn:
-            try:
-                # 2. Cursor 생성
-                with conn.cursor() as cursor:
-                    print("# 1. conn: ", conn)
-                    print("# 2. cursor: ", cursor)
-                    print("# 3. SQL: ", sql)
-                    # 3. SQL 실행
-                    cursor.execute(sql)
-
-                    # 4.결과조회: 단건조회 : fetchone()
-                    row = cursor.fetchone()
-
-                    if row is not None:
-                        count = row[0]
-
-                    print("# 4. 전체회원수: ", count)
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                raise
-
-        return count
-
-    def do_update(self, member: MemberDTO) -> int:
-        """회원수정"""
+    def do_delete(self, conn: oracledb.Connection, member_no: object) -> int:  # (가칭)
+        """물리 삭제. ERD의 board 테이블이 필요하며 게시글 작성자는 제외한다."""
         sql = """
-            update member
-            set
-             name = :name
-            ,password = :password
-            ,login = :login
-            ,recommend = :recommend
-            ,grade = :grade
-            ,email = :email
-            ,reg_dt = SYSDATE
-            where user_id = :user_id
+            DELETE FROM member WHERE member_no = :member_no
+               AND NOT EXISTS (SELECT 1 FROM board WHERE member_no = :member_no)
         """
-        row_count = 0
-        with DBConnection.get_connection() as conn:
-            try:
-                # 1. 데이터 베이스 연결
-                # 2. Cursor생성
-                with conn.cursor() as cursor:
-                    print("# 3. SQL: ", sql)
-                    print("# 3.1 Param member: ", member)
+        return self._execute(conn, sql, member_no=_number(member_no))
 
-                    # 3. SQL 실행
-                    cursor.execute(
-                        sql,
-                        {
-                            "user_id": member.user_id,
-                            "name": member.name,
-                            "password": member.password,
-                            "login": member.login,
-                            "recommend": member.recommend,
-                            "grade": member.grade.code,
-                            "email": member.email,
-                        },
-                    )
+    def get_login_info(self, conn: oracledb.Connection, member_no: str) -> dict | None:  # (가칭)
+        """인증 내부에서만 사용한다. 반환값을 로그나 API 응답에 포함하지 않는다."""
+        fields = ("member_no", "password", "grade", "approve_account",
+                  "account_lock", "login_fail_cnt", "death_dt")
+        sql = f"SELECT {', '.join(fields)} FROM member WHERE member_no = :member_no"
+        with conn.cursor() as cursor:
+            cursor.execute(sql, member_no=_number(member_no))
+            self.set_rowfactory(cursor)
+            return cursor.fetchone()
 
-                    row_count = cursor.rowcount
-                    print("# 3. 처리 건수 cursor.rowcount:", row_count)
-                    # 4. 트랜잭션 확정
-                    conn.commit()
-                    print("# 4 commit")
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                if conn is not None:
-                    conn.rollback()
-                    print("rollback")
-                    
-                raise     
-
-        return row_count
-
-    def do_delete(self, member: MemberDTO) -> int:
-        """회원 삭제"""
+    def increase_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+        """실패 횟수 증가와 5회 이상 잠금을 한 문장에서 처리한다."""
         sql = """
-            delete from member 
-            where user_id = :user_id        
+            UPDATE member
+               SET login_fail_cnt = CASE WHEN login_fail_cnt < 5 THEN login_fail_cnt + 1 ELSE login_fail_cnt END,
+                   account_lock = CASE WHEN login_fail_cnt >= 4 THEN 'Y' ELSE 'N' END
+             WHERE member_no = :member_no AND account_lock = 'N'
         """
-        row_count = 0
-        with DBConnection.get_connection() as conn:            
-            try:
-                # 1. 데이터 베이스 연결
-                # 2. Cursor생성
-                with conn.cursor() as cursor:
-                    print("# 2. Cursor 생성 cursor:", cursor)
+        return self._execute(conn, sql, member_no=member_no)
 
-                    print("# 3. SQL: ", sql)
-                    print("# 3.1 Param member: ", member)
+    def reset_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+        """로그인 성공 시 사용하며 잠긴 계정은 변경하지 않는다."""
+        sql = """UPDATE member SET login_fail_cnt = 0
+                  WHERE member_no = :member_no AND account_lock = 'N'"""
+        return self._execute(conn, sql, member_no=member_no)
 
-                    # 3. SQL 실행
-                    cursor.execute(sql, {"user_id": member.user_id})
+    def lock_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+        sql = "UPDATE member SET account_lock = 'Y' WHERE member_no = :member_no"
+        return self._execute(conn, sql, member_no=member_no)
 
-                    row_count = cursor.rowcount
-                    print("# 3. 처리 건수 cursor.rowcount:", row_count)
-                    # 4. 트랜잭션 확정
-                    conn.commit()
+    def unlock_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+        sql = """UPDATE member SET account_lock = 'N', login_fail_cnt = 0
+                  WHERE member_no = :member_no"""
+        return self._execute(conn, sql, member_no=member_no)
 
-                    print("# 4 commit")
+    def approve_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭) 메서드명
+        sql = """UPDATE member SET approve_account = 'Y'
+                  WHERE member_no = :member_no AND approve_account = 'N'"""
+        return self._execute(conn, sql, member_no=member_no)
 
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                if conn is not None:
-                    conn.rollback()
-                    print("rollback")
-                raise 
-                    
+    def update_password(  # (가칭)
+        self, conn: oracledb.Connection, member_no: str, password: str
+    ) -> int:
+        sql = "UPDATE member SET password = :password WHERE member_no = :member_no"
+        return self._execute(conn, sql, member_no=member_no, password=password)
 
-        return row_count
+    def update_grade(self, conn: oracledb.Connection, member_no: str, grade: str) -> int:  # (가칭)
+        grade = grade.upper()
+        if grade not in ("SUPER", "ADMIN", "USER"):
+            raise ValueError("허용되지 않은 회원 등급입니다.")
+        sql = "UPDATE member SET grade = :grade WHERE member_no = :member_no"
+        return self._execute(conn, sql, member_no=member_no, grade=grade)
 
-    def do_select_one(self, member: MemberDTO) -> MemberDTO | None:
-        """회원 단건 조회"""
+    def update_death_dt(  # (가칭)
+        self, conn: oracledb.Connection, member_no: str, death_dt: date | None
+    ) -> int:
+        sql = "UPDATE member SET death_dt = :death_dt WHERE member_no = :member_no"
+        return self._execute(conn, sql, member_no=member_no, death_dt=death_dt)
 
-        sql = """
-            select user_id,
-                name,
-                password,
-                login,
-                recommend,
-                grade,
-                email,
-                TO_CHAR(reg_dt,'YYYY-MM-DD HH24:MI:SS') reg_dt
-            from member
-            where user_id = :user_id       
+    def get_pending_members(self, conn: oracledb.Connection) -> list[dict]:  # (가칭)
+        """승인 대기 회원을 가입 순서로 조회한다."""
+        sql = f"""
+            SELECT {', '.join(self._PROFILE)} FROM member
+             WHERE approve_account = 'N' ORDER BY reg_dt, member_no
         """
-        out_member = None  # MemberDTO
-        with DBConnection.get_connection() as conn:
-            try:
-                with conn.cursor() as cursor:
-                    # 3. SQL 실행
-                    print("# 3. SQL: ", sql)
-                    cursor.execute(sql, {"user_id": member.user_id})
-
-                    self.set_rowfactory(cursor)
-                    
-                    # 4. 결과 조회
-                    row = cursor.fetchone()
-
-                    if row is None:
-                        return None;
-                    
-                    
-                    # 4.1 조회결과 : row-> MemberDTO
-                    #Dictionary Unpacking
-                    #out_member = MemberDTO(**row)
-                    
-                    out_member = MemberDTO(
-                        user_id=row['user_id'], 
-                        name=row['name'], 
-                        password=row['password'], 
-                        login=row['login'], 
-                        recommend=row['recommend'], 
-                        grade=UserGrade.from_code(row['grade']),
-                        email=row['email'], 
-                        reg_dt=row['reg_dt']
-                    )
-                    print("4.1 조회결과 : row-> MemberDTO\n", out_member)
+        with conn.cursor() as cursor:
+            cursor.execute(sql)
+            self.set_rowfactory(cursor)
+            return cursor.fetchall()
 
 
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                raise 
-
-        return out_member
-
-    def do_save(self, member: MemberDTO) -> int:
-        """회원등록"""
-        sql = """
-             insert into member (
-                user_id,
-                name,
-                password,
-                login,
-                recommend,
-                grade,
-                email,
-                reg_dt
-                ) values
-                ( :user_id,
-                :name,
-                :password,
-                :login,
-                :recommend,
-                :grade,
-                :email,
-                SYSDATE ) 
-        """
-
-        row_count = 0
-        with DBConnection.get_connection() as conn:
-            try:
-                with conn.cursor() as cursor:
-                    print("# 3. SQL: ", sql)
-
-                    # 3. SQL 실행
-                    cursor.execute(
-                        sql,
-                        {
-                            "user_id": member.user_id,
-                            "name": member.name,
-                            "password": member.password,
-                            "login": member.login,
-                            "recommend": member.recommend,
-                            "grade": member.grade.code,
-                            "email": member.email,
-                        },
-                    )
-                    row_count = cursor.rowcount
-                    print("# 3. 처리 건수cursor.rowcount:", row_count)
-
-                    # 4. 트랜잭션 확정
-                    conn.commit()
-
-                    print("# 4 commit")
-
-            except oracledb.Error as e:
-                print("데이터 베이스 오류:", e)
-                if conn is not None:
-                    conn.rollback()
-                    print("rollback")
-                
-                raise    
-
-        return row_count
-
-
-if __name__ == "__main__":
-    print("MemberDAO")
-    dao = MemberDAO()
-
-    member = MemberDTO(
-        no=1,
-        total_cnt=1004,
-        user_id="user01",
-        name="홍길동",
-        password="4321a",
-        reg_dt="",
-    )
-    search = SearchDTO(page_no=1, page_size=10, search_div="", search_word="")
-
-    # do_retreive()
-    members = dao.do_retrieve(search)
-    for member in members:
-        print(member)
-
-    # # 0. 회원삭제
-    # result = dao.do_delete(member)
-    # if result == 1:
-    #     print("단건 삭제 성공")
-    # else:
-    #     print("단건 삭제 실패")
-
-    # # 1. 회원등록
-    # result = dao.do_save(member)
-
-    # if result == 1:
-    #     print("단건 등록 성공")
-    # else:
-    #     print("단건 등록 실패!")
-
-    # # 2. 회원 단건 조회
-    # out_member = dao.do_select_one(member)
-
-    # if out_member is not None:
-    #     print("회원 조회 성공:", out_member)
-    # else:
-    #     print("회원 조회 실패 member:", member)
+# (가칭) 초안의 클래스명으로 import하는 코드도 지원한다.
+MemberDao = MemberDAO

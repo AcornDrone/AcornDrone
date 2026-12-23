@@ -67,7 +67,7 @@ app.include_router(super_admin.router)
 def root():
     logger.info("Root endpoint called")
     # return {"front": str(FRONT_DIR / "drone_ex.html")}
-    return FileResponse(FRONT_DIR / "drone_ex.html", media_type="text/html")
+    return FileResponse(FRONT_DIR / "drone_v0_1_1.html", media_type="text/html")
 
 @app.get("/health", tags=["System"])
 def health():
