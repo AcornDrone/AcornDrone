@@ -59,6 +59,7 @@ class WeatherDataset(Dataset):
                 source = source_of.get((weather_name, image_path.name))
                 if source is None:      # pairs.csv 에 없는 파일(예: clean 폴더)은 제외
                     continue
+                
                 clean_path = self.orig / self.split / "images" / source
                 if not clean_path.exists():
                     raise FileNotFoundError(f"[{self.split}] 정답 원본이 없습니다: {clean_path}")

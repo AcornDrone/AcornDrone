@@ -3,6 +3,7 @@ import argparse
 def main_args():
     parser = argparse.ArgumentParser(description="Weather Robust Object Detection for Drone")
     
+    parser.add_argument("--run_name", type=str, default=None, help="runs폴더 이름")
     
     parser.add_argument("--data_dir", type=str, default="./dataset/total", help="dataset dir")
     parser.add_argument("--orig_dir", type=str, default="./dataset/KIIT-MiTA", help="orig clean image dir")

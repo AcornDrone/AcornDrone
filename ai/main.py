@@ -13,7 +13,6 @@ from torchvision.transforms import v2 as transforms
 from args import main_args
 from models import *
 
-
 from utils import WeatherDataset
 from utils.logger import setup_logger
 from utils.metrics import psnr,ssim
@@ -28,11 +27,12 @@ def main():
     parser = main_args()
     args = parser.parse_args()
     
-    root = Path(__file__).resolve().parent
-    run = datetime.now().strftime("multihead_unet_%Y%m%d_%H%M%S_%f")
+    root = Path(__file__).resolve().parent # C:\AI_CAMP_20260921\my_github\drone\jihoon\AcornDrone\ai
+    run = args.run_name or datetime.now().strftime("multihead_unet_%Y%m%d_%H%M%S_%f")
+    runs_dir = root / "runs" / run
     
-    checkpoint_dir = root / args.save_path / run
-    results = root / "results" / run
+    checkpoint_dir = runs_dir / args.save_path
+    results = runs_dir / "results"
     checkpoint_dir.mkdir(parents=True, exist_ok=False)
     results.mkdir(parents=True, exist_ok=False)
     
@@ -42,7 +42,7 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     logger.info(f"Device: {device}")
-
+    
     #seed
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -53,7 +53,8 @@ def main():
     #-----------------------------
     data_dir = root / args.data_dir
     orig_dir = root / args.orig_dir
-    
+    print("data_dir: ", data_dir)
+    print("orig_dir: ", orig_dir)
     ## for ablation study with normalize !!!
     # normalize = transforms.Normalize(mean=[0.479293, 0.462307, 0.418472], std=[0.255433, 0.238714, 0.232585])
     # train_transform = transforms.Compose([transforms.RandomResizedCrop(224), transforms.RandomHorizontalFlip(), transforms.ToTensor(), normalize])
@@ -70,8 +71,9 @@ def main():
     
     
     names = weather_names(data_dir, args.num_classes)
+    print("names: ",names)
     train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
-    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
+    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="valid", transform=val_transform)
     
     #-----------------------------
     # 3. Data Loader
@@ -98,7 +100,9 @@ def main():
     start_epoch = 0
     best_psnr = float("-inf")
     
-    # previous를 왜 하는거지?
+    
+    
+    
     if args.resume or args.pretrained:
             previous = torch.load(args.resume or args.pretrained, map_location="cpu", weights_only=True)
             if "weather_names" not in previous:
