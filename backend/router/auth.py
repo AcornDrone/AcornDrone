@@ -21,7 +21,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
 
-@router.post("/login", operation_id="API-01", summary="login", 
+
+@router.post("/login", operation_id="API-01", summary="로그인", 
              status_code=status.HTTP_200_OK, response_model=LoginResponse,
              responses= {
                  401: {"model": AuthErrorResponse, "description": "로그인 정보 불일치"},
@@ -35,7 +36,7 @@ def login(data: LoginRequest):
 
     
 
-@router.post("/logout", operation_id="API-02", summary="logout", 
+@router.post("/logout", operation_id="API-02", summary="로그아웃", 
              status_code=status.HTTP_200_OK, response_model=LogoutResponse,
              responses={401: {"model": AuthErrorResponse, "description": "토큰 누락, 만료 또는 인증 실패"}},
              openapi_extra={"x-requirement_ids": "user_login_03"})
@@ -44,7 +45,7 @@ def logout(credentials: Annotated[HTTPAuthorizationCredentials | None, Security(
 
 
 
-@router.post("/regist", operation_id="API-03", summary="regist", 
+@router.post("/regist", operation_id="API-03", summary="회원가입", 
              status_code=status.HTTP_200_OK, response_model=RegistResponse,
              responses={409: {"model": AuthErrorResponse, "description": "이미 가입된 군번" }},
              openapi_extra={"x-requirement_ids": "user_regist_01"})

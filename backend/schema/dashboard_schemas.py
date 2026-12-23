@@ -11,7 +11,7 @@ class DashboardResponse(BaseModel):
     drone_id: str = Field(max_length=7)
     drone_name: str = Field(max_length=50)
     status: Literal[0,1,2]
-    area: AreaSummary | None
+    areas: AreaSummary | None
     capture_time: datetime | None = Field( description="Capture time")
 
     
@@ -37,12 +37,5 @@ class UsageResponse(BaseModel):
 class DashboardErrorResponse(BaseModel):
     detail: str=Field(description="요청 실패 사유")
     
-    
-DashboardResponse
-drone_id: str
-drone_name: str
-status: Literal[0,1,2]
-area: AreaSummary | None
-capture_time: datetime | None
-
+ 
     
