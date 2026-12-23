@@ -9,7 +9,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/faqs", tags=["faqs"], dependencies=[Depends(require_login)])
 
-@router.get("/main", operation_id="API-15", summary="FAQ 목록 조회", response_model=None,
+@router.get("", operation_id="API-15", summary="FAQ 목록 조회", response_model=None,
             responses={404: {"description": "FAQs not found"}},
             openapi_extra={"faq_ids": "user_faq_01"})
 async def get_faqs():
