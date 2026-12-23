@@ -16,20 +16,20 @@ router = APIRouter(prefix="/api/reports", tags=["reports"], dependencies=[Depend
 async def get_reports():
     return report_service.get_reports()
 
-@router.post("",operation_id="API-15", summary="작전 보고 작성", response_model=None,
-             responses={404: {"description": "Reports not found"}},
+@router.post("/main", operation_id="API-10", summary="보고서 등록", response_model=None,
+             responses={404: {"description": "기체 없음"}},
             openapi_extra={"report_ids": ["user_report_02","admin_report_02"]})
 async def create_report():
     pass
 
-@router.patch("/{report_id}",operation_id="API-16", summary="작전 보고 수정", response_model=None,
-              responses={404: {"description": "Reports not found"}},
+@router.patch("/{report_id}", operation_id="API-11", summary="보고서 수정", response_model=None,
+              responses={403: {"description": "작성자 아님"}, 404: {"description": "보고서 없음"}},
             openapi_extra={"report_ids": ["user_report_03","admin_report_03"]})
 async def update_report(report_id: int):
     pass
 
-@router.delete("/{report_id}",operation_id="API-17", summary="작전 보고 삭제", response_model=None,
-              responses={404: {"description": "Reports not found"}},
+@router.delete("/{report_id}", operation_id="API-12", summary="보고서 삭제", response_model=None,
+              responses={403: {"description": "권한 없음"}, 404: {"description": "보고서 없음"}},
             openapi_extra={"report_ids": ["user_report_04","admin_report_04"]})
 async def delete_report(report_id: int):
     pass
