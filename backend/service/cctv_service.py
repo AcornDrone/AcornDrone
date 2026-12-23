@@ -18,11 +18,11 @@ def get_drones():
         area=areas
     )
 
-def get_areas():
+def get_areas(area_id):
     items = list(get_area_images())
     
     return AreaSummary(
-        area_id=None,
+        area_id=area_id,
         area_name=None,
         img_count=None,
         items=items,
