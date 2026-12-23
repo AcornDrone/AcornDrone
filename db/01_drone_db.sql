@@ -139,7 +139,7 @@ COMMENT ON COLUMN attachment.reg_dt    IS '등록일시';
 -- =====================================================================
 
 CREATE TABLE drone (
-    drone_id    VARCHAR2(7)    NOT NULL,
+    drone_id    CHAR(16)    NOT NULL,
     status      NUMBER(1)      DEFAULT 0 NOT NULL,
     drone_name  NVARCHAR2(50)  NOT NULL,
     del_yn      CHAR(1)        DEFAULT 'N' NOT NULL,
@@ -149,7 +149,7 @@ CREATE TABLE drone (
     CONSTRAINT ck_drone_del CHECK (del_yn IN ('Y', 'N'))
 );
 COMMENT ON TABLE  drone            IS '드론';
-COMMENT ON COLUMN drone.drone_id   IS '드론 번호 (drone01, drone02 ...)';
+COMMENT ON COLUMN drone.drone_id   IS '드론 번호 (UUID)';
 COMMENT ON COLUMN drone.status     IS '드론 상태 FK 0(미사용), 1(사용중), 2(복귀중)';
 COMMENT ON COLUMN drone.drone_name IS '드론명';
 COMMENT ON COLUMN drone.del_yn     IS '삭제 여부 Y/N';
@@ -158,7 +158,7 @@ COMMENT ON COLUMN drone.reg_dt     IS '등록일시';
 -- area_id는 area_code의 번호를 그대로 쓰는 PK이자 FK (식별 관계)
 CREATE TABLE area (
     area_id    NUMBER(3)       NOT NULL,
-    drone_id   VARCHAR2(7),
+    drone_id   CHAR(16),
     area_info  NVARCHAR2(200),
     del_yn     CHAR(1)         DEFAULT 'N' NOT NULL,
     reg_dt     DATE            DEFAULT SYSDATE NOT NULL,
@@ -179,6 +179,7 @@ CREATE TABLE image (
     orig_id    VARCHAR2(8)    NOT NULL,
     area_id    NUMBER(3),
     orig_path  VARCHAR2(300)  NOT NULL,
+    clean_path  VARCHAR2(300)  NOT NULL,
     det_path   VARCHAR2(300)  NOT NULL,
     cap_dt     DATE           DEFAULT SYSDATE NOT NULL,
     CONSTRAINT pk_image PRIMARY KEY (orig_id),
@@ -189,6 +190,7 @@ COMMENT ON TABLE  image           IS '드론 화면';
 COMMENT ON COLUMN image.orig_id   IS '원본 이미지 번호 (orig0001 ...)';
 COMMENT ON COLUMN image.area_id   IS '작전지 번호 FK';
 COMMENT ON COLUMN image.orig_path IS '원본 화면 경로';
+COMMENT ON COLUMN detection.clean_path IS '악천후 복원 화면 경로';
 COMMENT ON COLUMN image.det_path  IS '객체 탐지 이후 경로';
 COMMENT ON COLUMN image.cap_dt    IS '촬영일시';
 
@@ -197,7 +199,6 @@ CREATE TABLE detection (
     orig_id     VARCHAR2(8)    NOT NULL,
     obj_cls     NUMBER(1)      NOT NULL,
     wet_cls     NUMBER(1)      NOT NULL,
-    clean_path  VARCHAR2(300)  NOT NULL,
     confidence  NUMBER(5,4)    NOT NULL,
     mAP         NUMBER(5,4)    NOT NULL,
     f1_score    NUMBER(5,4)    NOT NULL,
@@ -218,7 +219,6 @@ COMMENT ON COLUMN detection.det_id     IS '탐지 번호 (자동)';
 COMMENT ON COLUMN detection.orig_id    IS '원본 이미지 번호 FK';
 COMMENT ON COLUMN detection.obj_cls    IS '객체 분류 번호 FK';
 COMMENT ON COLUMN detection.wet_cls    IS '환경 분류 번호 FK';
-COMMENT ON COLUMN detection.clean_path IS '악천후 복원 화면 경로';
 COMMENT ON COLUMN detection.confidence IS '신뢰도 0~1 (예 0.8123)';
 COMMENT ON COLUMN detection.mAP        IS '종합 지표';
 COMMENT ON COLUMN detection.f1_score   IS 'F1 점수';
@@ -264,16 +264,16 @@ INSERT INTO area_code VALUES (4, N'아프가니스탄');
 INSERT INTO area_code VALUES (5, N'로드리게스 훈련장');
 
 -- 드론
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone01', 1, N'정찰 1호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone02', 1, N'정찰 2호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone03', 2, N'정찰 3호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone04', 0, N'정찰 4호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('f415752514d94552', 1, N'정찰 1호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('cbbc4d3d664c4752', 1, N'정찰 2호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('73a9a17cf0644ccd', 2, N'정찰 3호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('aa77208861424c72', 0, N'정찰 4호');
 
 -- 작전지 운용 정보 (area_code 번호를 그대로 사용)
-INSERT INTO area (area_id, drone_id, area_info) VALUES (1, 'drone01', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (2, 'drone02', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (3, 'drone03', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (4, 'drone04', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (1, 'f415752514d94552', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (2, 'cbbc4d3d664c4752', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (3, '73a9a17cf0644ccd', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (4, 'aa77208861424c72', NULL);
 INSERT INTO area (area_id, drone_id, area_info) VALUES (5, NULL,      NULL);
 
 -- 테스트 회원 6명
