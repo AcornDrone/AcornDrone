@@ -37,12 +37,5 @@ class UsageResponse(BaseModel):
 class DashboardErrorResponse(BaseModel):
     detail: str=Field(description="요청 실패 사유")
     
-    
-DashboardResponse
-drone_id: str
-drone_name: str
-status: Literal[0,1,2]
-area: AreaSummary | None
-capture_time: datetime | None
-
+ 
     
