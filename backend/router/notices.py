@@ -17,5 +17,5 @@ async def get_notices():
 @router.get("/{notice_id}", operation_id="API-14", summary="공지사항 상세 조회", response_model=NoticeSummary,
             responses={404: {"description": "공지사항 없음"}},
             openapi_extra={"notice_ids": "user_notice_02"})
-async def get_notice(notice_id: int):
+async def select_notice(notice_id: int):
     return notice_service.select_notice(notice_id)
