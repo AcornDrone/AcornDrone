@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 import json
 
@@ -9,12 +10,14 @@ from torchvision.transforms import v2 as transforms
 
 # from torchvision import transforms
 
-from models.unet import build_model
-from utils import WeatherDataset, setup_logger, psnr, ssim
-from args import main_args
+if not __package__ or __package__ in ("train", "test"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from main_colab import parse_colab_args, validate
-from utils.weather_report import WeatherReport, weather_names
+from ai.models.unet import build_model
+from ai.utils import WeatherDataset, setup_logger, psnr, ssim
+from args.args_unet import main_args
+from ai.train.train_unet_colab import parse_colab_args, validate
+from ai.utils.weather_report import WeatherReport, weather_names
 from datetime import datetime
 
 def main():
@@ -25,7 +28,6 @@ def main():
 
     args = parse_colab_args(parser)
 
-    # root = Path(__file__).resolve().parent
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
 
     names = weather_names( Path(args.data_dir), checkpoint["num_classes"])

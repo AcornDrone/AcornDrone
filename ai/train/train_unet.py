@@ -1,3 +1,4 @@
+import sys
 import random
 from pathlib import Path
 from datetime import datetime
@@ -10,14 +11,16 @@ from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 
 
-from args import main_args
-from models import *
+if not __package__ or __package__ in ("train", "test"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils import WeatherDataset
-from utils.logger import setup_logger
-from utils.metrics import psnr,ssim
-from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
-from utils.weather_report import WeatherReport, weather_names
+from args.args_unet import main_args
+from ai.models.unet import build_model
+from ai.utils import WeatherDataset
+from ai.utils.logger import setup_logger
+from ai.utils.metrics import psnr,ssim
+from ai.utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
+from ai.utils.weather_report import WeatherReport, weather_names
 
 
 def main():
@@ -27,7 +30,11 @@ def main():
     parser = main_args()
     args = parser.parse_args()
     
-    root = Path(__file__).resolve().parent # C:\AI_CAMP_20260921\my_github\drone\jihoon\AcornDrone\ai
+    root = Path(__file__).resolve().parents[1]
+    if args.resume:
+        args.resume = str(root / args.resume)
+    if args.pretrained:
+        args.pretrained = str(root / args.pretrained)
     run = args.run_name or datetime.now().strftime("multihead_unet_%Y%m%d_%H%M%S_%f")
     runs_dir = root / "runs" / run
     

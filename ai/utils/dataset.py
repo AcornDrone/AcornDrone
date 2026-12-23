@@ -5,6 +5,7 @@ from torch.utils.data import Dataset
 import yaml
 from PIL import Image
 import csv
+from ultralytics.data.dataset import YOLODataset
 
 # ================================================================
 # Weather Dataset for UNet
@@ -71,8 +72,48 @@ class WeatherDataset(Dataset):
                 f"root={self.root}, data.yaml 의 weather_names={weather_names} 를 확인하세요."
             )
         return samples
+# ================================================================
+# Original Dataset for YOLO Detection
+# ================================================================
+class OriginalDataset(YOLODataset):
+    def __init__(self, root, split, **kwargs):
+        root = Path(root)
+
+        with open(root / "KIIT-MiTA.yml", "r", encoding="utf-8") as f:
+            names = yaml.safe_load(f)["names"]
+
+        kwargs.setdefault("augment", split == "train")
+        super().__init__(
+            img_path=str(root / split / "images"),
+            data={"names": dict(enumerate(names)), "nc": len(names), "channels": 3},
+            task="detect",
+            **kwargs
+        )
+
+  
+# ================================================================
+# Weather Dataset for YOLO Detection
+# ================================================================
+class WeatherDetectDataset(YOLODataset):
+    def __init__(self, root, split, **kwargs):
+        root = Path(root)
+
+        with open(root / "data.yaml", "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+        names = config["names"]
+
+        kwargs.setdefault("augment", split == "train")
+        super().__init__(
+            img_path=[str(root / split / weather / "images")
+                      for weather in config["weather_names"].values()],
+            data={"names": names, "nc": len(names), "channels": 3},
+            task="detect",
+            **kwargs
+        )
+
+
     
-    
+
 # ================================================================
 # Restore Dataset for YOLO
 # ================================================================
