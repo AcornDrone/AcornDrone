@@ -146,50 +146,35 @@ def _active_claims(token: str) -> dict | None:
     return claims
 
 
-def register(data: RegistRequest) -> RegistResponse:
+def register(data: RegistRequest) -> RegistResponse | JSONResponse:
     try:
         with DBConnection.get_connection() as conn:
             user = auth_dao.do_select_one(data.member_no, conn)
+
+            # 이미 가입된 군번이면 409 응답
             if user is not None:
-                return error_response(409, "이미 존재하는 사용자입니다.")
+                return error_response(409, "이미 가입된 군번입니다.")
 
             new_user = _new_user(data)
-            regist = auth_dao.do_save(new_user, conn)
 
-            if regist != 1:
+            # 회원 저장 실패 시 롤백
+            if auth_dao.do_save(new_user, conn) != 1:
                 conn.rollback()
                 return error_response(503, "회원가입 처리에 실패했습니다.")
 
             conn.commit()
             return RegistResponse(
                 success=True,
-                message="회원가입이 완료되었습니다. 관리자 승인 후 이용가능합니다.",
+                message="회원가입이 완료되었습니다. 관리자 승인을 기다려 주세요.",
             )
-    except oracledb.IntegrityError as e:
-        (error,) = e.args
+    except oracledb.IntegrityError as exc:
+        (error,) = exc.args
+        # 동시 가입 요청으로 발생한 군번 중복 처리
         if error.code == 1:
             return error_response(409, "이미 가입된 군번입니다.")
-        return error_response(503, "DB 무걸성 오류 발생")
+        return error_response(503, "회원가입 처리에 실패했습니다.")
     except oracledb.Error:
-        return error_response(503, "DB 처리 실패")
-
-
-def _new_user2(data: RegistRequest):
-    return {
-        "member_no": data.member_no,
-        "password": hash_password(data.password.get_secret_value()),
-        "name": data.name,
-        "rank": data.rank,
-        "birth_dt": data.birth_dt,
-        "gender": data.gender,
-        "unit_name": data.unit_name,
-        "grade": "USER",
-        "approve_account": "N",
-        "login_fail_cnt": 0,
-        "account_lock": "N",
-        "reg_dt": datetime.now(),
-        "death_dt": None,
-    }
+        return error_response(503, "회원가입 처리에 실패했습니다.")
 
 
 def _new_user(data: RegistRequest):
