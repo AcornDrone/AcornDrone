@@ -11,7 +11,7 @@ class DashboardResponse(BaseModel):
     drone_id: str = Field(max_length=7)
     drone_name: str = Field(max_length=50)
     status: Literal[0,1,2]
-    area: AreaSummary | None
+    areas: AreaSummary | None
     capture_time: datetime | None = Field( description="Capture time")
 
     
