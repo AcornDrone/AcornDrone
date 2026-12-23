@@ -10,18 +10,18 @@ def main_args():
     parser.add_argument("--save_path", type=str, default="checkpoints/",  help="Directory for checkpoints")
     
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--workers",         type=int, default=4,               help="Number of DataLoader workers")
+    parser.add_argument("--workers",         type=int, default=1,               help="Number of DataLoader workers")
     
     parser.add_argument("--resume",          type=str, default="",              help="Checkpoint path")
     parser.add_argument("-p", "--pretrained", type=str, default="",              help="Use Pretrained model")
     
     
     parser.add_argument("--name", type=str, default="multihead_unet" ,choices=["unet", "multihead_unet"], help="/models/unet의 build_model()")
-    parser.add_argument("--base", type=int, default=16, help="기본 채널 수 (클수록 큰 모델)")
+    parser.add_argument("--base", type=int, default=4, help="기본 채널 수 (클수록 큰 모델)")
     parser.add_argument("--num_classes", type=int, default=5, help= "number of weather classes(clean, dark, fog, dust, rain)")
     #==================================================================================================================
-    parser.add_argument("-b","--batch_size", type=int, default=8, help="batch_size")
-    parser.add_argument("--epochs",          type=int, default=30,             help="Number of training epochs")
+    parser.add_argument("-b","--batch_size", type=int, default=1, help="batch_size")
+    parser.add_argument("--epochs",          type=int, default=1,             help="Number of training epochs")
     parser.add_argument("--lr",              type=float, default=5e-4,          help="Initial learning rate")
     parser.add_argument("--alpha", type=float, default=0.1, help="class_loss rate")
     #==================================================================================================================
