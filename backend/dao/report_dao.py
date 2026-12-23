@@ -2,7 +2,7 @@
 
 import oracledb
 
-from . import execute, one, page_query
+from . import execute, one, page_query, query, require
 
 
 class BoardDAO:
@@ -16,34 +16,68 @@ class BoardDAO:
 
     def find_page(self, conn, page=1, page_size=20):
         return page_query(
-            conn, self._select, "b.board_id DESC", {"kind": self.kind}, page, page_size
+            conn,
+            self._select,
+            "b.reg_dt DESC,b.board_id DESC",
+            {"kind": self.kind},
+            page,
+            page_size,
         )
+
+    def get_board(self, conn):
+        """API-09,13,15의 board 목록. 내부 조회용 별칭을 제외한다."""
+        fields = "b.board_id,b.member_no,b.title,b.content,b.reg_dt"
+        if self.kind == "작전 상황 보고":
+            fields += ",b.board_type,b.mod_dt"
+        rows = query(
+            conn,
+            f"""SELECT {fields} FROM board b
+        WHERE b.board_type=:kind AND b.del_yn='N' ORDER BY b.reg_dt DESC,b.board_id DESC""",
+            {"kind": self.kind},
+        )
+        return {"board": rows}
 
     def find_by_id(self, conn, board_id):
         return one(
             conn, self._select + " AND b.board_id=:bid", kind=self.kind, bid=board_id
         )
 
-    def _insert(self, conn, member_no, title, content):
+    def _insert(self, conn, member_no, title, content, *, drone_id=None):
         if not title or not content:
             raise ValueError("제목과 내용은 필수입니다.")
         with conn.cursor() as cur:
             new_id = cur.var(int)
             cur.setinputsizes(body=oracledb.DB_TYPE_CLOB)
+            columns = "member_no,board_type,title,content"
+            binds = ":author,:kind,:title,:body"
+            params = {
+                "author": member_no,
+                "kind": self.kind,
+                "title": title,
+                "body": content,
+                "new_id": new_id,
+            }
+            if drone_id is not None:
+                columns += ",drone_id"
+                binds += ",:did"
+                params["did"] = drone_id
             cur.execute(
-                """INSERT INTO board(member_no,board_type,title,content)
-                VALUES(:author,:kind,:title,:body) RETURNING board_id INTO :new_id""",
-                {
-                    "author": member_no,
-                    "kind": self.kind,
-                    "title": title,
-                    "body": content,
-                    "new_id": new_id,
-                },
+                f"INSERT INTO board({columns}) VALUES({binds}) RETURNING board_id INTO :new_id",
+                params,
             )
             return int(new_id.getvalue()[0])
 
-    def _update(self, conn, board_id, title, content, *, author=None, delete=False):
+    def _update(
+        self,
+        conn,
+        board_id,
+        title,
+        content,
+        *,
+        author=None,
+        delete=False,
+        drone_id=None,
+    ):
         params = {"bid": board_id, "kind": self.kind}
         fields = ["mod_dt=SYSDATE"]
         if delete:
@@ -54,6 +88,9 @@ class BoardDAO:
         if content is not None:
             fields.append("content=:body")
             params["body"] = content
+        if drone_id is not None:
+            fields.append("drone_id=:did")
+            params["did"] = drone_id
         condition = ""
         if author is not None:
             condition = " AND member_no=:author"
@@ -103,8 +140,24 @@ class ReportDAO(BoardDAO):
             ftype=attachment["file_type"],
         )
 
-    def insert(self, conn, member_no, title, content, attachment=None):
-        bid = self._insert(conn, member_no, title, content)
+    @staticmethod
+    def _check_drone(conn, drone_id):
+        require(conn, "board", "drone_id")
+        if not drone_id or not one(
+            conn,
+            "SELECT drone_id FROM drone WHERE drone_id=:did AND del_yn='N' FOR UPDATE",
+            did=drone_id,
+        ):
+            raise LookupError("등록된 기체를 찾을 수 없습니다.")
+
+    def insert(
+        self, conn, member_no, title, content, attachment=None, *, drone_id=None
+    ):
+        if not member_no:
+            raise ValueError("로그인 군번이 필요합니다.")
+        if drone_id is not None:
+            self._check_drone(conn, drone_id)
+        bid = self._insert(conn, member_no, title, content, drone_id=drone_id)
         if attachment is not None:
             self._attach(conn, bid, attachment)
         return self.find_by_id(conn, bid)
@@ -118,14 +171,20 @@ class ReportDAO(BoardDAO):
         content=None,
         attachment=None,
         remove_attachment=False,
+        *,
+        drone_id=None,
     ):
         if not member_no:
             raise ValueError("로그인 군번이 필요합니다.")
         if remove_attachment and attachment is not None:
             raise ValueError("첨부 교체와 삭제를 동시에 요청할 수 없습니다.")
-        if title is content is attachment is None and not remove_attachment:
+        if title is content is attachment is drone_id is None and not remove_attachment:
             raise ValueError("수정할 값이 없습니다.")
-        if not self._update(conn, report_id, title, content, author=member_no):
+        if drone_id is not None:
+            self._check_drone(conn, drone_id)
+        if not self._update(
+            conn, report_id, title, content, author=member_no, drone_id=drone_id
+        ):
             return None
         if remove_attachment or attachment is not None:
             execute(conn, "DELETE FROM attachment WHERE board_id=:bid", bid=report_id)
@@ -136,7 +195,19 @@ class ReportDAO(BoardDAO):
     def delete_by_id(self, conn, report_id, member_no):
         if not member_no:
             raise ValueError("로그인 군번이 필요합니다.")
-        return self._update(conn, report_id, None, None, author=member_no, delete=True)
+        # 요청자의 군번은 인증 서비스에서 전달한다. 타인 글 삭제 권한은 DB에서 확인한다.
+        return execute(
+            conn,
+            """UPDATE board SET del_yn='Y',mod_dt=SYSDATE
+          WHERE board_id=:bid AND board_type=:kind AND del_yn='N'
+            AND (member_no=:actor OR EXISTS (
+              SELECT 1 FROM member m WHERE m.member_no=:actor
+                AND LOWER(m.grade) IN ('admin','super') AND m.approve_account='Y'
+                AND m.account_lock='N' AND m.death_dt IS NULL))""",
+            actor=member_no,
+            bid=report_id,
+            kind=self.kind,
+        )
 
     do_retrieve = BoardDAO.find_page
     do_select_one = BoardDAO.find_by_id
@@ -173,3 +244,33 @@ class FaqDAO(AdminBoard):
 
     def delete_by_id(self, conn, faq_id):
         return super().delete_by_id(conn, faq_id)
+
+
+def get_reports(conn):
+    return ReportDAO().get_board(conn)
+
+
+def get_notices(conn):
+    return NoticeDAO().get_board(conn)
+
+
+def get_faqs(conn):
+    return FaqDAO().get_board(conn)
+
+
+def _detail(conn, kind, board_id):
+    return one(
+        conn,
+        """SELECT board_id,member_no,title,content,reg_dt FROM board
+        WHERE board_id=:bid AND board_type=:kind AND del_yn='N'""",
+        bid=board_id,
+        kind=kind,
+    )
+
+
+def get_notice(conn, notice_id):
+    return _detail(conn, NoticeDAO.kind, notice_id)
+
+
+def get_faq(conn, faq_id):
+    return _detail(conn, FaqDAO.kind, faq_id)

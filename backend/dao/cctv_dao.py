@@ -1,4 +1,4 @@
-"""API-09~12. 최신 프레임과 그 프레임의 최신 복원 결과를 선택한다."""
+"""API-04,07,08. 촬영 시각 내림차순으로 첫 두 장과 다음 조회 위치를 제공한다."""
 
 from . import has_column, query
 
@@ -34,39 +34,45 @@ class CCTVDAO:
               AND a.area_id=(SELECT MIN(b.area_id) FROM area b
                   WHERE b.drone_id=a.drone_id AND b.del_yn='N')
             )
-            SELECT f.*,p.img_count,p.orig_id,p.cap_dt AS capture_time,p.orig_path AS video_url,p.det_path AS result_url,
+            SELECT f.*,p.rn,p.img_count,p.orig_id,p.cap_dt AS capture_time,p.orig_path AS video_url,p.det_path AS result_url,
              p.clean_path AS restored_url
-            FROM fleet f LEFT JOIN frames p ON f.drone_id=p.drone_id AND p.rn=1 ORDER BY f.drone_id"""
+            FROM fleet f LEFT JOIN frames p ON f.drone_id=p.drone_id AND p.rn<=2 ORDER BY f.drone_id,p.rn"""
         rows = query(conn, sql, {} if drone_id is None else {"did": drone_id})
+        screens = {}
         for row in rows:
-            row["status"] = row.pop("status_code")
-            row["drone"] = {
-                k: row[k] for k in ("drone_id", "sector", "battery", "altitude")
-            }
-            row["drone"]["status"] = row.pop("status_name")
-            row["area"] = None
-            if row["area_id"] is not None:
-                frames = []
-                if row["orig_id"] is not None:
-                    frames.append(
-                        {
-                            "seq": 1,
-                            "orig_id": row["orig_id"],
-                            "original_url": row["video_url"],
-                            "restored_url": row["restored_url"],
-                            "detected_url": row["result_url"],
-                        }
-                    )
-                # 새 스키마의 itmes 철자와 표준 items 키를 함께 지원한다.
-                row["area"] = {
-                    "area_id": row["area_id"],
-                    "area_name": row["sector"],
-                    "img_count": row["img_count"] or 0,
-                    "items": frames,
-                    "itmes": frames,
-                    "next_after": 1 if (row["img_count"] or 0) > 1 else None,
+            did = row["drone_id"]
+            seq = row.pop("rn")
+            if did not in screens:
+                screens[did] = row
+                row["status"] = row.pop("status_code")
+                row["drone"] = {
+                    k: row[k] for k in ("drone_id", "sector", "battery", "altitude")
                 }
-        return rows
+                row["drone"]["status"] = row.pop("status_name")
+                row["area"] = None
+                if row["area_id"] is not None:
+                    frames = []
+                    row["area"] = {
+                        "area_id": row["area_id"],
+                        "area_name": row["sector"],
+                        "img_count": row["img_count"] or 0,
+                        "items": frames,
+                        "itmes": frames,
+                        "next_after": None,
+                    }
+            if seq is not None:
+                area = screens[did]["area"]
+                area["itmes"].append(
+                    {
+                        "seq": seq,
+                        "orig_id": row["orig_id"],
+                        "original_url": row["video_url"],
+                        "restored_url": row["restored_url"],
+                        "detected_url": row["result_url"],
+                    }
+                )
+                area["next_after"] = seq if seq < area["img_count"] else None
+        return list(screens.values())
 
     def get_images(self, conn, area_id, after=0, limit=10):
         """최신 이미지부터 순번을 매긴다. 구역 접근 권한은 서비스가 확인한다."""
@@ -128,10 +134,26 @@ class CCTVDAO:
 CctvDAO = CCTVDAO
 
 
+def area_summary(area):
+    """JSON 예시의 itmes 철자를 유지하고 내부 호환 키 items는 노출하지 않는다."""
+    if area is None:
+        return None
+    return {
+        k: area[k] for k in ("area_id", "area_name", "img_count", "itmes", "next_after")
+    }
+
+
+def drone_summary(row):
+    return {
+        "drone_id": row["drone_id"],
+        "drone_name": row["drone_name"],
+        "status": row["status"],
+        "area": area_summary(row["area"]),
+    }
+
+
 def get_cctvs(conn, limit=4):
-    """hyn CCTVResponse에 맞춰 배치되지 않은 기체도 포함한다."""
     if type(limit) is not int or limit < 1:
         raise ValueError("limit은 양의 정수여야 합니다.")
     rows = CCTVDAO().get_drones(conn)
-    fields = ("drone_id", "drone_name", "status", "area")
-    return {"drones": [{key: row[key] for key in fields} for row in rows[:limit]]}
+    return {"drones": [drone_summary(row) for row in rows[: min(limit, 4)]]}

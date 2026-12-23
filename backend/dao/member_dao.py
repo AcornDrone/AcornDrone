@@ -183,6 +183,7 @@ class MemberDAO:
 
     def do_delete(self, conn: oracledb.Connection, member_no: object) -> int:
         """물리 삭제. ERD의 board 테이블이 필요하며 게시글 작성자는 제외한다."""
+        self._guard(conn, _number(member_no))
         sql = """
             DELETE FROM member WHERE member_no = :member_no
                AND NOT EXISTS (SELECT 1 FROM board WHERE member_no = :member_no)
@@ -223,18 +224,13 @@ class MemberDAO:
         return self._execute(conn, sql, member_no=member_no)
 
     def lock_account(self, conn: oracledb.Connection, member_no: str) -> int:
-        sql = "UPDATE member SET account_lock = 'Y' WHERE member_no = :member_no"
-        return self._execute(conn, sql, member_no=member_no)
+        return self.lock(conn, member_no)
 
     def unlock_account(self, conn: oracledb.Connection, member_no: str) -> int:
-        sql = """UPDATE member SET account_lock = 'N', login_fail_cnt = 0
-                  WHERE member_no = :member_no"""
-        return self._execute(conn, sql, member_no=member_no)
+        return self.unlock(conn, member_no)
 
     def approve_account(self, conn: oracledb.Connection, member_no: str) -> int:
-        sql = """UPDATE member SET approve_account = 'Y'
-                  WHERE member_no = :member_no AND approve_account = 'N'"""
-        return self._execute(conn, sql, member_no=member_no)
+        return self.approve(conn, member_no)
 
     def update_password(
         self, conn: oracledb.Connection, member_no: str, password: str
@@ -250,6 +246,8 @@ class MemberDAO:
     def update_death_dt(
         self, conn: oracledb.Connection, member_no: str, death_dt: date | None
     ) -> int:
+        if death_dt is not None:
+            self._guard(conn, member_no)
         sql = "UPDATE member SET death_dt = :death_dt WHERE member_no = :member_no"
         return self._execute(conn, sql, member_no=member_no, death_dt=death_dt)
 
@@ -257,7 +255,7 @@ class MemberDAO:
         """승인 대기 회원을 가입 순서로 조회한다."""
         sql = f"""
             SELECT {", ".join(self._PROFILE)} FROM member
-             WHERE approve_account = 'N' ORDER BY reg_dt, member_no
+             WHERE ({self._status(conn)}) = 'pending' ORDER BY reg_dt, member_no
         """
         with conn.cursor() as cursor:
             cursor.execute(sql)

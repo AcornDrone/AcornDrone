@@ -54,6 +54,8 @@ def main():
             ("member", "guide_seen"),
             ("member_drone", "drone_id"),
             ("drone", "serial_no"),
+            ("board", "drone_id"),
+            ("area", "area_info"),
             ("area", "media_id"),
         ]:
             print(table, field, has_column(conn, table, field))

@@ -56,3 +56,6 @@ WHERE (table_name IN ('DRONE','AREA','MEMBER_DRONE') AND column_name='DRONE_ID')
 -- -- 일반 잠금 해제만으로 탈퇴/거절 계정이 복구되지 않도록 한다.
 -- ALTER TABLE member ADD CONSTRAINT ck_dao_blocked
 --   CHECK ((inactive_yn='N' AND rejected_yn='N') OR account_lock='Y');
+
+-- API-10,11 대상 기체 저장용. DB 담당자 검토 전 실행 금지. 기존 보고서는 NULL 허용.
+-- ALTER TABLE board ADD (drone_id CHAR(16) REFERENCES drone(drone_id));
