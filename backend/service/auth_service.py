@@ -110,11 +110,11 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
 def logout(
     credentials: HTTPAuthorizationCredentials | None,
 ) -> LogoutResponse | JSONResponse:
-
+    # Authorization 헤더가 없거나 Bearer 토큰이 없으면 401 응답
     if credentials is None or credentials.scheme.lower() != "bearer":
         return error_response(401, "인증 토큰이 필요합니다.")
 
-    # 같은 잠금에서 토큰 확인 및 세션 삭제
+    # 잠금 안에서 현재 토큰 검증 및 jti 제거
     with _lock:
         claims = _active_claims(credentials.credentials)
 
@@ -123,7 +123,7 @@ def logout(
 
         del _sessions[claims["jti"]]
 
-        return LogoutResponse(success=True, message="로그아웃 성공")
+        return LogoutResponse(success=True, message="로그아웃되었습니다.")
 
 
 def _active_claims(token: str) -> dict | None:
@@ -152,24 +152,28 @@ def register(data: RegistRequest) -> RegistResponse:
             user = auth_dao.do_select_one(data.member_no, conn)
             if user is not None:
                 return error_response(409, "이미 존재하는 사용자입니다.")
-            
+
             new_user = _new_user(data)
             regist = auth_dao.do_save(new_user, conn)
-            
+
             if regist != 1:
                 conn.rollback()
                 return error_response(503, "회원가입 처리에 실패했습니다.")
-            
+
             conn.commit()
-            return RegistResponse(success=True, message="회원가입이 완료되었습니다. 관리자 승인 후 이용가능합니다.")
+            return RegistResponse(
+                success=True,
+                message="회원가입이 완료되었습니다. 관리자 승인 후 이용가능합니다.",
+            )
     except oracledb.IntegrityError as e:
-        error, = e.args
-        if error.code ==1:
+        (error,) = e.args
+        if error.code == 1:
             return error_response(409, "이미 가입된 군번입니다.")
         return error_response(503, "DB 무걸성 오류 발생")
-    except oracledb.Error as e:
-        return error_response(503,"DB 처리 실패")
-    
+    except oracledb.Error:
+        return error_response(503, "DB 처리 실패")
+
+
 def _new_user2(data: RegistRequest):
     return {
         "member_no": data.member_no,
@@ -179,15 +183,15 @@ def _new_user2(data: RegistRequest):
         "birth_dt": data.birth_dt,
         "gender": data.gender,
         "unit_name": data.unit_name,
-        
         "grade": "USER",
         "approve_account": "N",
         "login_fail_cnt": 0,
         "account_lock": "N",
         "reg_dt": datetime.now(),
-        "death_dt": None
+        "death_dt": None,
     }
-    
+
+
 def _new_user(data: RegistRequest):
     return {
         "member_no": data.member_no,
@@ -202,11 +206,11 @@ def _new_user(data: RegistRequest):
         "approve_account": "N",
         "login_fail_cnt": 0,
         "account_lock": "N",
-        "death_dt": None
+        "death_dt": None,
     }
 
-def error_response(code:int, message: str)->JSONResponse:
-    body = AuthErrorResponse(message=message)
-    headers = ({"WWW-Authenticate": "Bearer"} if code == 401 else {})
-    return JSONResponse(status_code=code, content=body.model_dump(), headers=headers)
 
+def error_response(code: int, message: str) -> JSONResponse:
+    body = AuthErrorResponse(message=message)
+    headers = {"WWW-Authenticate": "Bearer"} if code == 401 else {}
+    return JSONResponse(status_code=code, content=body.model_dump(), headers=headers)
