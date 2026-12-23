@@ -266,8 +266,9 @@ class MemberDAO:
     def _status(self, conn):
         extra = ""
         if has_column(conn, "member", "inactive_yn"):
-            extra = """WHEN inactive_yn='Y' THEN 'inactive'
-                       WHEN rejected_yn='Y' THEN 'rejected'"""
+            extra += " WHEN inactive_yn='Y' THEN 'inactive'"
+        if has_column(conn, "member", "rejected_yn"):
+            extra += " WHEN rejected_yn='Y' THEN 'rejected'"
         return f"""CASE WHEN death_dt IS NOT NULL THEN 'inactive' {extra}
                     WHEN account_lock='Y' THEN 'locked'
                     WHEN approve_account='N' THEN 'pending' ELSE 'active' END"""
@@ -400,3 +401,18 @@ class MemberDAO:
 
 
 MemberDao = MemberDAO
+
+# 관리자/마이페이지 호출명. 회원 탈퇴는 데이터 보존을 위해 비활성화 경로만 사용한다.
+_members = MemberDAO()
+get_users = _members.find_page
+get_user_details = _members.find_detail
+approve_user = _members.approve
+lock_user = _members.lock
+unlock_user = _members.unlock
+delete_users = _members.deactivate
+update_role = _members.update_role
+
+
+def delete_account(conn, member_no: str) -> int:
+    """로그인 검증을 마친 서비스에서 전달한 본인 군번만 사용한다."""
+    return _members.deactivate(conn, member_no)

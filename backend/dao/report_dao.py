@@ -1,6 +1,17 @@
 """세 게시판의 공통 SQL. 공개 메서드는 게시판 종류를 고정한다."""
 
 import oracledb
+from schema.faqs_schemas import FAQResponse, FAQSummary
+from schema.notices_schemas import NoticesResponse, NoticeSummary
+from schema.report_schemas import (
+    CreateReportRequest,
+    CreateReportResponse,
+    DeleteReportResponse,
+    ReportResponse,
+    ReportSummary,
+    UpdateReportRequest,
+    UpdateReportResponse,
+)
 
 from . import execute, one, page_query, query, require
 
@@ -246,16 +257,19 @@ class FaqDAO(AdminBoard):
         return super().delete_by_id(conn, faq_id)
 
 
-def get_reports(conn):
-    return ReportDAO().get_board(conn)
+def get_reports_model(conn) -> ReportResponse:
+    rows = ReportDAO().get_board(conn)["board"]
+    return ReportResponse(board=[ReportSummary.model_validate(row) for row in rows])
 
 
-def get_notices(conn):
-    return NoticeDAO().get_board(conn)
+def get_notices_model(conn) -> NoticesResponse:
+    rows = NoticeDAO().get_board(conn)["board"]
+    return NoticesResponse(board=[NoticeSummary.model_validate(row) for row in rows])
 
 
-def get_faqs(conn):
-    return FaqDAO().get_board(conn)
+def get_faqs_model(conn) -> FAQResponse:
+    rows = FaqDAO().get_board(conn)["board"]
+    return FAQResponse(board=[FAQSummary.model_validate(row) for row in rows])
 
 
 def _detail(conn, kind, board_id):
@@ -268,9 +282,101 @@ def _detail(conn, kind, board_id):
     )
 
 
+def get_notice_model(conn, notice_id: int) -> NoticeSummary | None:
+    row = _detail(conn, NoticeDAO.kind, notice_id)
+    return None if row is None else NoticeSummary.model_validate(row)
+
+
+def get_faq_model(conn, faq_id: int) -> FAQSummary | None:
+    row = _detail(conn, FaqDAO.kind, faq_id)
+    return None if row is None else FAQSummary.model_validate(row)
+
+
+def create_reports(conn, data: CreateReportRequest, member_no: str) -> ReportSummary:
+    data = CreateReportRequest.model_validate(data)
+    row = ReportDAO().insert(
+        conn, member_no, data.title, data.content, drone_id=data.drone_id
+    )
+    return ReportSummary.model_validate(row)
+
+
+def update_reports(
+    conn, report_id: int, data: UpdateReportRequest, member_no: str
+) -> ReportSummary | None:
+    data = UpdateReportRequest.model_validate(data)
+    row = ReportDAO().update(
+        conn, report_id, member_no, **data.model_dump(exclude_unset=True)
+    )
+    return None if row is None else ReportSummary.model_validate(row)
+
+
+def delete_reports(conn, report_id: int, member_no: str) -> int:
+    return ReportDAO().delete_by_id(conn, report_id, member_no)
+
+
+# 기존 호출부는 dict 반환을 유지한다. 모델이 필요한 서비스는 *_model 함수를 호출한다.
+def get_reports(conn):
+    return get_reports_model(conn).model_dump()
+
+
+def get_notices(conn):
+    return get_notices_model(conn).model_dump()
+
+
+def get_faqs(conn):
+    return get_faqs_model(conn).model_dump()
+
+
 def get_notice(conn, notice_id):
-    return _detail(conn, NoticeDAO.kind, notice_id)
+    item = get_notice_model(conn, notice_id)
+    return None if item is None else item.model_dump()
 
 
 def get_faq(conn, faq_id):
-    return _detail(conn, FaqDAO.kind, faq_id)
+    item = get_faq_model(conn, faq_id)
+    return None if item is None else item.model_dump()
+
+
+# Router의 상세조회 이름. 없는 글은 서비스가 404로 변환할 수 있도록 None을 반환한다.
+select_notice = get_notice_model
+select_faq = get_faq_model
+
+
+def create_reports_model(
+    conn, data: CreateReportRequest, member_no: str
+) -> CreateReportResponse:
+    create_reports(conn, data, member_no)
+    return CreateReportResponse(success=True, message="보고서를 등록했습니다.")
+
+
+def update_reports_model(
+    conn, report_id: int, data: UpdateReportRequest, member_no: str
+) -> UpdateReportResponse | None:
+    if update_reports(conn, report_id, data, member_no) is None:
+        return None
+    return UpdateReportResponse(success=True, message="보고서를 수정했습니다.")
+
+
+def delete_reports_model(
+    conn, report_id: int, member_no: str
+) -> DeleteReportResponse | None:
+    if delete_reports(conn, report_id, member_no) != 1:
+        return None
+    return DeleteReportResponse(
+        success=True, message="보고서를 삭제했습니다.", del_yn=True
+    )
+
+
+# 관리자 권한 확인 후 서비스에서만 호출한다.
+create_notice = NoticeDAO().insert
+update_notice = NoticeDAO().update
+delete_notice = NoticeDAO().delete_by_id
+create_faqs = FaqDAO().insert
+
+
+def update_faqs(conn, faqs_id, question=None, answer=None):
+    return FaqDAO().update(conn, faqs_id, question, answer)
+
+
+def delete_faqs(conn, faqs_id):
+    return FaqDAO().delete_by_id(conn, faqs_id)

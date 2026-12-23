@@ -1,10 +1,17 @@
 """API-04~06,08,24~28. 실제 기체 제어 없이 DB의 데모 배치를 변경한다."""
 
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 from uuid import uuid4
+
+from schema.cctv_schemas import DroneSummary
 
 from . import execute, has_column, one, query, require
 from .cctv_dao import CCTVDAO, drone_summary
+
+if TYPE_CHECKING:
+    from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse
+    from schema.drone_schemas import ChangeAreaRequest
 
 KST = timezone(timedelta(hours=9))
 
@@ -209,6 +216,55 @@ def get_usage_counts(conn):
 get_active_count = get_usage_counts
 
 
+# 대시보드 스키마는 호출 시에만 로드해 다른 DAO의 import와 분리한다.
+def get_dashboard_model(conn, drone_id: str) -> "DashboardResponse | None":
+    from schema.dashboard_schemas import DashboardResponse
+
+    row = get_dashboard(conn, drone_id)
+    if row is None:
+        return None
+    return DashboardResponse(
+        drone_id=row["drone_id"],
+        drone_name=row["drone_name"],
+        status=row["status"],
+        areas=row["area"],
+        capture_time=row["capture_time"],
+    )
+
+
+def get_graph_model(conn, drone_id: str, *, now=None) -> "GraphResponse | None":
+    from schema.dashboard_schemas import GraphResponse
+
+    row = get_graph(conn, drone_id, now=now)
+    return None if row is None else GraphResponse.model_validate(row)
+
+
+def get_usage_model(conn) -> "UsageResponse":
+    from schema.dashboard_schemas import UsageResponse
+
+    return UsageResponse.model_validate(get_usage_counts(conn))
+
+
+def change_areas_model(
+    conn, drone_id: str, request: "ChangeAreaRequest | int | dict"
+) -> DroneSummary | None:
+    """ChangeAreaRequest 검증 후 변경한다. 반환 검증 실패 시 호출 서비스가 롤백한다."""
+    from typing import Annotated
+
+    # Router는 request.area_id를 정수로 전달한다. 변경 전에 응답으로 표현할 수 있는 ID인지 확인한다.
+    from pydantic import TypeAdapter
+    from schema.drone_schemas import ChangeAreaRequest
+
+    TypeAdapter(
+        Annotated[str, *DroneSummary.model_fields["drone_id"].metadata]
+    ).validate_python(drone_id)
+    if type(request) is int:
+        request = {"area_id": request}
+    data = ChangeAreaRequest.model_validate(request)
+    row = change_areas(conn, drone_id, data.area_id)
+    return None if row is None else DroneSummary.model_validate(row)
+
+
 class AreaDAO:
     def _sql(self, conn):
         media = "a.media_id" if has_column(conn, "area", "media_id") else "NULL"
@@ -303,3 +359,28 @@ class AreaDAO:
             "UPDATE area SET del_yn='Y' WHERE area_id=:z AND drone_id IS NULL",
             z=zone_id,
         )
+
+
+# 관리자 서비스용. 인증과 트랜잭션은 호출자가 담당한다.
+create_drone = DroneDAO().insert
+delete_drone = DroneDAO().delete_by_id
+get_demo_zones = AreaDAO().find_all
+create_demo_zones = AreaDAO().insert
+
+
+def _zone_number(zone_id: str | int) -> int:
+    if isinstance(zone_id, str) and zone_id.isascii() and zone_id.isdecimal():
+        zone_id = int(zone_id)
+    if type(zone_id) is not int or not 1 <= zone_id <= 999:
+        raise ValueError("작전지 번호는 1~999입니다.")
+    return zone_id
+
+
+def update_demo_zones(conn, zone_id, name=None, media_id=None, *, area_info=None):
+    return AreaDAO().update(
+        conn, _zone_number(zone_id), name, media_id, area_info=area_info
+    )
+
+
+def delete_demo_zones(conn, zone_id):
+    return AreaDAO().delete_by_id(conn, _zone_number(zone_id))
