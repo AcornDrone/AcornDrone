@@ -9,19 +9,19 @@ from datetime import datetime
 
 
 def get_reports():
-    db=None
-    board = [select_report(v) for _, v in db]
+    
+    board = []
+    
     return ReportResponse(board=board)
 
-def select_report(db):
+def select_report(report_id):
+    
     return ReportSummary(
-        board_id=db.board_id,
-        member_no=db.member_no,
-        board_type=db.board_type,
-        title=db.title,
-        content=db.content,
-        reg_dt=db.reg_dt,
-        mod_dt=db.mod_dt,
+        board_id=report_id,
+        member_no=None,
+        title=None,
+        content=None,
+        reg_dt=None,
     )
 
 

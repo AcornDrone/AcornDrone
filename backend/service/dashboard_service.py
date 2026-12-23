@@ -1,15 +1,15 @@
-from schema.cctv_service import get_area
+from service.cctv_service import get_areas
 from schema.dashboard_schemas import *
 
 def get_dashboard() -> DashboardResponse:
     
-    area = get_area()
+    areas = get_areas()
     
     return DashboardResponse(
         drone_id=None,
         drone_name=None,
         status=None,
-        area=area,
+        areas=areas,
         capture_time=None
     )
 
