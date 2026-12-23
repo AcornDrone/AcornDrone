@@ -18,5 +18,5 @@ async def get_faqs():
 @router.get("/{faq_id}", operation_id="API-21", summary="FAQ 상세 조회", response_model=None,
             responses={404: {"description": "FAQ not found"}},
             openapi_extra={"faq_ids": "user_faq_02"})
-async def get_faq(faq_id: str):
+async def get_faq(faq_id: int):
     pass

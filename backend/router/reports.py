@@ -25,11 +25,11 @@ async def create_report():
 @router.patch("/{report_id}",operation_id="API-16", summary="작전 보고 수정", response_model=None,
               responses={404: {"description": "Reports not found"}},
             openapi_extra={"report_ids": ["user_report_03","admin_report_03"]})
-async def update_report(report_id: str):
+async def update_report(report_id: int):
     pass
 
 @router.delete("/{report_id}",operation_id="API-17", summary="작전 보고 삭제", response_model=None,
               responses={404: {"description": "Reports not found"}},
             openapi_extra={"report_ids": ["user_report_04","admin_report_04"]})
-async def delete_report(report_id: str):
+async def delete_report(report_id: int):
     pass
