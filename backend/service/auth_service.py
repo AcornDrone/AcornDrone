@@ -31,6 +31,7 @@ _sessions: dict[str, tuple[str, int]] = {}
 
 
 def login(data: LoginRequest) -> LoginResponse | JSONResponse:
+    """회원 인증 및 로그인 토큰 발급"""
     try:
         with DBConnection.get_connection() as conn:
             member_no = data.member_no
@@ -110,6 +111,7 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
 def logout(
     credentials: HTTPAuthorizationCredentials | None,
 ) -> LogoutResponse | JSONResponse:
+    """현재 로그인 토큰 무효화"""
     # Authorization 헤더가 없거나 Bearer 토큰이 없으면 401 응답
     if credentials is None or credentials.scheme.lower() != "bearer":
         return error_response(401, "인증 토큰이 필요합니다.")
@@ -127,6 +129,7 @@ def logout(
 
 
 def _active_claims(token: str) -> dict | None:
+    """JWT 검증 및 활성 세션 확인"""
     # JWT 서명·만료 시각·필수 클레임 확인
     try:
         claims = _jwt.decode(
@@ -147,6 +150,7 @@ def _active_claims(token: str) -> dict | None:
 
 
 def register(data: RegistRequest) -> RegistResponse | JSONResponse:
+    """회원가입 및 승인 대기 등록"""
     try:
         with DBConnection.get_connection() as conn:
             user = auth_dao.do_select_one(data.member_no, conn)
@@ -178,6 +182,7 @@ def register(data: RegistRequest) -> RegistResponse | JSONResponse:
 
 
 def _new_user(data: RegistRequest):
+    """회원가입 저장용 데이터 생성"""
     return {
         "member_no": data.member_no,
         "password": hash_password(data.password.get_secret_value()),
@@ -196,6 +201,7 @@ def _new_user(data: RegistRequest):
 
 
 def error_response(code: int, message: str) -> JSONResponse:
+    """인증 API 오류 응답 생성"""
     body = AuthErrorResponse(message=message)
     headers = {"WWW-Authenticate": "Bearer"} if code == 401 else {}
     return JSONResponse(status_code=code, content=body.model_dump(), headers=headers)
