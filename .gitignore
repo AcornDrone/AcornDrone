@@ -32,3 +32,6 @@ logs/
 
 # Local documentation
 README_LOCAL.md
+
+# Private training data (relative to repository root)
+/ai/dataset/

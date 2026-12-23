@@ -1,0 +1,15 @@
+# Private training data (keep excluded even when ai is used separately)
+/dataset/
+
+# Training and evaluation outputs
+/checkpoints/
+/results/
+/runs/
+/models/detect_input/
+/models/detect_output/
+
+# Local model weights and exports
+*.pt
+*.pth
+*.onnx
+*.safetensors

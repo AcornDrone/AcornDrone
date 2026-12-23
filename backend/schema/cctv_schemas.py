@@ -1,0 +1,32 @@
+from pydantic import BaseModel, Field
+from typing import Literal
+
+# Image 1장에 대한 pairs
+class CCTVImage(BaseModel):
+    seq: int = Field(ge=1)
+    orig_id: str = Field(max_length=8)
+    original_url: str
+    restored_url: str | None
+    detected_url: str | None=None
+    
+# 작전지
+class AreaSummary(BaseModel):
+    area_id: int = Field(ge=1, le=999)
+    area_name: str = Field(max_length=50)
+    img_count: int = Field(ge=0)
+    itmes: list[CCTVImage]
+    next_after: int | None=None
+    
+# 드론 이름 및 상태
+class DroneSummary(BaseModel):
+    drone_id: str = Field(max_length=7)
+    drone_name: str = Field(max_length=50)
+    area: AreaSummary | None
+    status: Literal[0,1,2]
+    
+  
+### cctv 탭 초기화면
+class CCTVResponse(BaseModel):
+    drones: list[DroneSummary]
+
+
