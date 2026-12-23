@@ -82,7 +82,7 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
             token = _jwt.encode(
                 {
                     "sub": member_no,
-                    "role": user["grade"].lower(),
+                    "role": user["grade"].upper(),
                     "iat": issued_at,
                     "exp": expires_at,
                     "jti": jti,
