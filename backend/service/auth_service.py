@@ -1,135 +1,148 @@
-# service
-import os
-import jwt
-from secrets import token_bytes, token_urlsafe
-from threading import Lock
+from datetime import datetime
+from secrets import token_urlsafe
+from threading import RLock
+from time import time
 
+import jwt
+import oracledb
+from core.config import settings
+from core.database import DBConnection
+from core.security import hash_password, verify_password
+from dao.auth_dao import AuthDAO
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from schema.auth_schemas import (
+    AuthErrorResponse,
+    LoginRequest,
+    LoginResponse,
+    LogoutResponse,
+    RegistRequest,
+    RegistResponse,
+)
 
-from core.security import hash_password, verify_password
-
-from schema.auth_schemas import LoginRequest, LoginResponse, LogoutResponse, RegistRequest, RegistResponse, AuthErrorResponse
-
-
-import oracledb
-
-from core.database import DBConnection
-from core.config import settings
-from dao.auth_dao import AuthDAO
-
-from datetime import datetime
-
-#=============================================
-# test data
-ATTEMPTS = 5
-_SIGNING_KEY = token_bytes(32)
-_lock = Lock()
+# 최소 키 길이를 검사하는 JWT 서명·검증 객체
+_jwt = jwt.PyJWT(options={"enforce_minimum_key_length": True})
+# 세션 조회·삭제용 재진입 잠금
+_lock = RLock()
+# 회원 조회 및 로그인 실패·잠금 상태 갱신
 auth_dao = AuthDAO()
-_sessions: dict[str, str] = {}
+# 활성 토큰 ID(jti) → (군번, 만료 시각[Unix 초])
+_sessions: dict[str, tuple[str, int]] = {}
 
 
-
-
-def login(data:LoginRequest) ->LoginResponse | JSONResponse:
-    
-    print("login ing...")
+def login(data: LoginRequest) -> LoginResponse | JSONResponse:
     try:
-        # 1. DB 연결
         with DBConnection.get_connection() as conn:
-            
-            user = auth_dao.do_select_one(data.member_no, conn)
-
-            # user 정보가 없거나 사망한 경우
+            member_no = data.member_no
+            # 동시 로그인 처리를 위한 회원 행 잠금
+            user = auth_dao.do_select_one(member_no, conn)
+            # 미등록·사망 회원에 동일한 오류 응답
             if user is None or user["death_dt"] is not None:
-                return error_response(401,"로그인 정보가 일치하지 않습니다.")
+                return error_response(401, "로그인 정보가 일치하지 않습니다.")
 
-            # 계정이 잠긴 경우
+            # 비밀번호를 검사하기 전 잠긴 계정 여부 확인
             if user["account_lock"] == "Y":
-                return error_response(423,"계정이 잠겨 있습니다.")
-            
-            # 입력한 비밀번호와 등록된 비밀번호 대조
+                return error_response(423, "계정이 잠겨 있습니다.")
+
             password = data.password.get_secret_value()
-            password_valid = verify_password(password, user["password"])
-            
-            # 비밀번호 틀린 경우
-            if not password_valid:
-                # 틀린횟수 + 1, 잠금여부 확인
-                count = user["login_fail_cnt"] + 1
-                locked = count >= settings.LOGIN_MAX_FAIL
-                
-                # DB에 update
-                auth_dao.do_update(data.member_no, count, "Y" if locked else "N", conn)
-                
-                conn.commit()
-                
-                if locked:
-                    with _lock:
-                        for key, owner in list(_sessions.items()):
-                            if owner == data.member_no:
-                                del _sessions[key]
-                    
-                    return error_response(423,"5회 초과로 계정이 잠겼습니다..")
+            if not verify_password(password, user["password"]):
+                # 비밀번호 실패 횟수 기록 및 잠금 기준 확인
+                login_fail_cnt = user["login_fail_cnt"] + 1
+                account_lock = "Y" if login_fail_cnt >= settings.LOGIN_MAX_FAIL else "N"
+                if (
+                    auth_dao.do_update(member_no, login_fail_cnt, account_lock, conn)
+                    != 1
+                ):
+                    return error_response(503, "로그인 상태 저장에 실패했습니다.")
 
-                return error_response(401,"로그인 정보가 일치하지 않습니다.")
-            
-            if user["approve_account"] !="Y":
-                return error_response(403,"관리자 승인 대기중.")
-            
-            auth_dao.do_update(data.member_no, 0, "N", conn) # approve_account를 써야하는데 account_lock을 쓰는중
-            conn.commit()
-            
+                if account_lock == "N":
+                    conn.commit()
+                    return error_response(401, "로그인 정보가 일치하지 않습니다.")
+
+                # 계정 잠금 저장 후 기존 세션 무효화
+                with _lock:
+                    conn.commit()
+                    for jti, (owner, _) in list(_sessions.items()):
+                        if owner == member_no:
+                            del _sessions[jti]
+                return error_response(423, "계정이 잠겨 있습니다.")
+
+            # 비밀번호 일치 후 관리자 승인 여부 확인
+            if user["approve_account"] != "Y":
+                return error_response(403, "관리자 승인 대기 중입니다.")
+
+            # 로그인 성공 시 실패 횟수 초기화
+            if auth_dao.do_update(member_no, 0, "N", conn) != 1:
+                return error_response(503, "로그인 상태 저장에 실패했습니다.")
+
+            # 군번·DB 등급과 유효 기간을 담은 JWT 발급
+            jti = token_urlsafe(24)
+            issued_at = int(time())
+            expires_at = issued_at + settings.JWT_EXPRIE_MIN * 60
+            token = _jwt.encode(
+                {
+                    "sub": member_no,
+                    "role": user["grade"].lower(),
+                    "iat": issued_at,
+                    "exp": expires_at,
+                    "jti": jti,
+                },
+                settings.JWT_SECRET.get_secret_value(),
+                algorithm="HS256",
+            )
+
+            # 로그인 상태 저장 후 만료 세션 정리 및 새 토큰 등록
             with _lock:
-                token = _issue_token(data.member_no)
+                conn.commit()
+                for session_id, (_, session_expires_at) in list(_sessions.items()):
+                    if session_expires_at <= issued_at:
+                        del _sessions[session_id]
+                _sessions[jti] = (member_no, expires_at)
 
-            # 로그인 성공 응답
-            return LoginResponse(message="로그인 성공", access_token=token)
+            return LoginResponse(message="로그인에 성공했습니다.", access_token=token)
 
     except oracledb.Error:
-        return error_response(
-            503,
-            "DB 처리에 실패했습니다."
-        )
-
+        return error_response(503, "DB 처리에 실패했습니다.")
     except jwt.PyJWTError:
-        return error_response(
-            503,
-            "인증 토큰 발급 실패."
-        )
-
-def _issue_token(user_id: str) -> str:
-    jti = token_urlsafe(24)
-    payload = {"sub": user_id, "jti": jti}
-    token = jwt.encode(payload, _SIGNING_KEY, algorithm="HS256")
-    _sessions[jti] = user_id
-    return token
-    
+        return error_response(503, "인증 토큰 발급에 실패했습니다.")
 
 
-def logout(credentials: HTTPAuthorizationCredentials | None) -> LogoutResponse | JSONResponse:
-    
-    if credentials is None or credentials.scheme.lower() !="bearer":
+def logout(
+    credentials: HTTPAuthorizationCredentials | None,
+) -> LogoutResponse | JSONResponse:
+
+    if credentials is None or credentials.scheme.lower() != "bearer":
         return error_response(401, "인증 토큰이 필요합니다.")
-    
+
+    # 같은 잠금에서 토큰 확인 및 세션 삭제
     with _lock:
         claims = _active_claims(credentials.credentials)
-        
+
         if claims is None:
             return error_response(401, "유효하지 않은 토큰입니다.")
 
         del _sessions[claims["jti"]]
-        
+
         return LogoutResponse(success=True, message="로그아웃 성공")
 
+
 def _active_claims(token: str) -> dict | None:
+    # JWT 서명·만료 시각·필수 클레임 확인
     try:
-        claims = jwt.decode(token, _SIGNING_KEY, algorithms=["HS256"], options={"require": ["sub", "jti"]})
-    except jwt.InvalidTokenError:
+        claims = _jwt.decode(
+            token,
+            settings.JWT_SECRET.get_secret_value(),
+            algorithms=["HS256"],
+            options={"require": ["sub", "role", "iat", "exp", "jti"]},
+        )
+    except jwt.PyJWTError:
         return None
-    
-    if _sessions.get(claims["jti"]) != claims["sub"]:
-        return None
-    
+
+    # 활성 세션에 등록된 토큰만 허용
+    with _lock:
+        if _sessions.get(claims["jti"]) != (claims["sub"], claims["exp"]):
+            return None
+
     return claims
 
 
