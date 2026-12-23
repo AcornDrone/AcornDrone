@@ -9,7 +9,6 @@ CREATE TABLE detection (
     orig_id     VARCHAR2(8)    NOT NULL,
     obj_cls     NUMBER(1)      NOT NULL,
     wet_cls     NUMBER(1)      NOT NULL,
-    clean_path  VARCHAR2(300)  NOT NULL,
     confidence  NUMBER(5,4)    NOT NULL,
     mAP         NUMBER(5,4)    NOT NULL,
     f1_score    NUMBER(5,4)    NOT NULL,
@@ -30,7 +29,6 @@ COMMENT ON COLUMN detection.det_id     IS '탐지 번호 (자동)';
 COMMENT ON COLUMN detection.orig_id    IS '원본 이미지 번호 FK';
 COMMENT ON COLUMN detection.obj_cls    IS '객체 분류 번호 FK';
 COMMENT ON COLUMN detection.wet_cls    IS '환경 분류 번호 FK';
-COMMENT ON COLUMN detection.clean_path IS '악천후 복원 화면 경로';
 COMMENT ON COLUMN detection.confidence IS '신뢰도 0~1 (예 0.8123)';
 COMMENT ON COLUMN detection.mAP        IS '종합 지표';
 COMMENT ON COLUMN detection.f1_score   IS 'F1 점수';
