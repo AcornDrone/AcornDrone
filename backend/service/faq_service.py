@@ -1,23 +1,14 @@
-from schema.faqs_schemas import FAQResponse, FAQSummary
+from cctv_service import DroneSummary
+from cctv_service import get_areas
+from schema.drone_schemas import ChangeAreaRequest
 
 
-import oracledb
 
-from core.database import DBConnection
-from core.config import settings
-from datetime import datetime
-
-def get_faqs()-> FAQResponse:
-    # with DBConnection.get_connection() as conn:
-    board=[]
-    
-    return FAQResponse(board=board)
-    
-def select_faq(faq_id)->FAQSummary:
-    return FAQSummary(
-        board_id=faq_id,
-        member_no=None,
-        title=None,
-        content=None,
-        reg_dt=None
+def change_areas(drone_id, request: ChangeAreaRequest):
+    area = get_areas(request.area_id)
+    return DroneSummary(
+        drone_id=drone_id,
+        drone_name=None,
+        status=None,
+        area=area
     )

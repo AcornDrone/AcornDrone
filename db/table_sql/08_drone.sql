@@ -5,7 +5,7 @@
 -- =====================================================================
 
 CREATE TABLE drone (
-    drone_id    VARCHAR2(7)    NOT NULL,
+    drone_id    CHAR(16)    NOT NULL,
     status      NUMBER(1)      DEFAULT 0 NOT NULL,
     drone_name  NVARCHAR2(50)  NOT NULL,
     del_yn      CHAR(1)        DEFAULT 'N' NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE drone (
     CONSTRAINT ck_drone_del CHECK (del_yn IN ('Y', 'N'))
 );
 COMMENT ON TABLE  drone            IS '드론';
-COMMENT ON COLUMN drone.drone_id   IS '드론 번호 (drone01, drone02 ...)';
+COMMENT ON COLUMN drone.drone_id   IS '드론 번호 (UUID)';
 COMMENT ON COLUMN drone.status     IS '드론 상태 FK 0(미사용), 1(사용중), 2(복귀중)';
 COMMENT ON COLUMN drone.drone_name IS '드론명';
 COMMENT ON COLUMN drone.del_yn     IS '삭제 여부 Y/N';
@@ -23,9 +23,9 @@ COMMENT ON COLUMN drone.reg_dt     IS '등록일시';
 
 -- 기본 데이터
 -- 드론
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone01', 1, N'정찰 1호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone02', 1, N'정찰 2호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone03', 2, N'정찰 3호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES ('drone04', 0, N'정찰 4호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('f415752514d94552', 1, N'정찰 1호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('cbbc4d3d664c4752', 1, N'정찰 2호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('73a9a17cf0644ccd', 2, N'정찰 3호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('aa77208861424c72', 0, N'정찰 4호');
 
 COMMIT;

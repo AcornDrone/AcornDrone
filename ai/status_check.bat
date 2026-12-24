@@ -1,0 +1,1 @@
+nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv -l 10 | python -u -c "import sys; [print(line.strip().replace(', ', ' | ')) for line in sys.stdin]"

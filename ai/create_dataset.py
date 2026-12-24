@@ -1,6 +1,7 @@
+import sys
+from pathlib import Path
 import csv
 import shutil
-from pathlib import Path
 
 import torch
 import torch.nn as nn
@@ -10,9 +11,12 @@ from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 from torchvision.utils import save_image
 
-from models import build_model
-from utils.dataset import RestoreDataset
-from main import restore
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from ai.models import build_model
+from ai.utils.dataset import RestoreDataset
+from ai.train.train_unet import restore
 
 # ================================================================
 # Load Model
