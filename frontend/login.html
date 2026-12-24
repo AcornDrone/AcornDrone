@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - 로그인 및 회원가입</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/login.css" />
+  <script src="js/common.js" defer></script>
+  <script src="js/login.js" defer></script>
+</head>
+<body>
+  <main class="d-flex min-vh-100 align-items-center justify-content-center p-3 p-sm-4">
+    <section class="card auth-card w-100 p-4" aria-labelledby="auth-title">
+      <h1 id="auth-title" class="h5 fw-bold mb-3">드론 관제 시스템</h1>
+
+      <div class="nav nav-pills nav-justified auth-tabs gap-2 mb-4" role="group" aria-label="인증 화면 선택">
+        <button type="button" id="auth-tab-login" class="nav-link active" aria-pressed="true" aria-controls="login-form">로그인</button>
+        <button type="button" id="auth-tab-signup" class="nav-link" aria-pressed="false" aria-controls="signup-form">회원가입</button>
+      </div>
+
+      <form id="login-form" method="post">
+        <div class="mb-3">
+          <label for="login-serial" class="form-label small mb-1">군번</label>
+          <input id="login-serial" class="form-control" name="member_no" type="text" placeholder="군번 입력" autocomplete="username" maxlength="11" pattern=".*\S.*" required />
+        </div>
+        <div class="mb-3">
+          <label for="login-pw" class="form-label small mb-1">비밀번호</label>
+          <input id="login-pw" class="form-control" name="password" type="password" placeholder="비밀번호 입력" autocomplete="current-password" maxlength="100" required />
+        </div>
+        <button type="submit" class="btn btn-primary auth-action w-100 py-2 fw-semibold">로그인</button>
+        <p class="form-text mt-2 mb-0">승인된 계정으로 로그인할 수 있습니다.</p>
+      </form>
+
+      <form id="signup-form" method="post" hidden>
+        <div class="mb-3">
+          <label for="signup-serial" class="form-label small mb-1">군번</label>
+          <input id="signup-serial" class="form-control" name="member_no" type="text" placeholder="군번 입력" autocomplete="username" maxlength="11" pattern=".*\S.*" required />
+        </div>
+        <div class="mb-3">
+          <label for="signup-pw" class="form-label small mb-1">비밀번호</label>
+          <input id="signup-pw" class="form-control" name="password" type="password" placeholder="비밀번호 입력" autocomplete="new-password" maxlength="100" required />
+        </div>
+        <div class="mb-3">
+          <label for="signup-name" class="form-label small mb-1">이름</label>
+          <input id="signup-name" class="form-control" name="name" type="text" placeholder="이름 입력" autocomplete="name" maxlength="20" pattern=".*\S.*" required />
+        </div>
+        <div class="mb-3">
+          <label for="signup-rank" class="form-label small mb-1">계급</label>
+          <input id="signup-rank" class="form-control" name="rank" type="text" placeholder="계급 입력" maxlength="10" pattern=".*\S.*" required />
+        </div>
+        <div class="mb-3">
+          <label for="signup-birthdate" class="form-label small mb-1">생년월일</label>
+          <input id="signup-birthdate" class="form-control" name="birth_dt" type="text" inputmode="numeric" maxlength="10" pattern="\d{4}\.\d{2}\.\d{2}" placeholder="예: 1999.04.16" required />
+        </div>
+        <fieldset class="mb-3">
+          <legend class="form-label small float-none mb-1">성별</legend>
+          <div class="d-flex gap-2">
+            <label class="gender-option d-flex flex-fill align-items-center gap-2 px-3 py-2 border rounded small">
+              <input type="radio" class="form-check-input mt-0" name="gender" value="M" checked />
+              <span>남성</span>
+            </label>
+            <label class="gender-option d-flex flex-fill align-items-center gap-2 px-3 py-2 border rounded small">
+              <input type="radio" class="form-check-input mt-0" name="gender" value="F" />
+              <span>여성</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="mb-3">
+          <label for="signup-unit" class="form-label small mb-1">부대 소속</label>
+          <div class="input-group flex-nowrap">
+            <input id="signup-unit" class="form-control" name="unit_name" type="text" placeholder="부대 이름 입력" maxlength="8" pattern=".*\S.*" aria-describedby="signup-unit-suffix" required />
+            <span id="signup-unit-suffix" class="input-group-text">부대</span>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary auth-action w-100 py-2 fw-semibold">회원가입 완료</button>
+        <p class="form-text mt-2 mb-0">가입 신청 후 관리자 승인이 필요합니다.</p>
+      </form>
+
+      <p id="auth-status" class="auth-status small mb-0" role="status" aria-atomic="true"></p>
+    </section>
+  </main>
+</body>
+</html>
