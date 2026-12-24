@@ -5,7 +5,7 @@
 -- =====================================================================
 
 CREATE TABLE drone (
-    drone_id    RAW(16)    NOT NULL,
+    drone_id    CHAR(16)    NOT NULL,
     status      NUMBER(1)      DEFAULT 0 NOT NULL,
     drone_name  NVARCHAR2(50)  NOT NULL,
     del_yn      CHAR(1)        DEFAULT 'N' NOT NULL,
@@ -23,9 +23,9 @@ COMMENT ON COLUMN drone.reg_dt     IS '등록일시';
 
 -- 기본 데이터
 -- 드론
-INSERT INTO drone (drone_id, status, drone_name) VALUES (HEXTORAW('f415752514d945529a1b8c3d4e5f6a7b'), 1, N'정찰 1호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES (HEXTORAW('cbbc4d3d664c47528b2c9d4e5f6a7b8c'), 1, N'정찰 2호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES (HEXTORAW('73a9a17cf0644ccda1c2d3e4f5a6b7c8'), 2, N'정찰 3호');
-INSERT INTO drone (drone_id, status, drone_name) VALUES (HEXTORAW('aa77208861424c72b4d5e6f7a8b9c0d1'), 0, N'정찰 4호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('f415752514d94552', 1, N'정찰 1호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('cbbc4d3d664c4752', 1, N'정찰 2호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('73a9a17cf0644ccd', 2, N'정찰 3호');
+INSERT INTO drone (drone_id, status, drone_name) VALUES ('aa77208861424c72', 0, N'정찰 4호');
 
 COMMIT;

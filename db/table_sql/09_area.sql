@@ -7,7 +7,7 @@
 -- area_id는 area_code의 번호를 그대로 쓰는 PK이자 FK (식별 관계)
 CREATE TABLE area (
     area_id    NUMBER(3)       NOT NULL,
-    drone_id   RAW(16),
+    drone_id   CHAR(16),
     area_info  NVARCHAR2(200),
     del_yn     CHAR(1)         DEFAULT 'N' NOT NULL,
     reg_dt     DATE            DEFAULT SYSDATE NOT NULL,
@@ -26,10 +26,10 @@ COMMENT ON COLUMN area.reg_dt    IS '등록일';
 
 -- 기본 데이터
 -- 작전지 운용 정보 (area_code 번호를 그대로 사용)
-INSERT INTO area (area_id, drone_id, area_info) VALUES (1, HEXTORAW('f415752514d945529a1b8c3d4e5f6a7b'), NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (2, HEXTORAW('cbbc4d3d664c47528b2c9d4e5f6a7b8c'), NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (3, HEXTORAW('73a9a17cf0644ccda1c2d3e4f5a6b7c8'), NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (4, HEXTORAW('aa77208861424c72b4d5e6f7a8b9c0d1'), NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (5, NULL, NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (1, 'f415752514d94552', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (2, 'cbbc4d3d664c4752', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (3, '73a9a17cf0644ccd', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (4, 'aa77208861424c72', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (5, NULL,      NULL);
 
 COMMIT;
