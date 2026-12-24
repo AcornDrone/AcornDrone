@@ -5,11 +5,13 @@
 반환하므로 HTTP 상태 처리는 서비스에서 맡는다.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from . import drone_dao, query
-from .drone_dao import KST
+from . import one, query
+from .cctv_dao import CCTVDAO, drone_summary
+
+KST = timezone(timedelta(hours=9))
 
 if TYPE_CHECKING:
     from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse
@@ -52,16 +54,20 @@ class DashboardDAO:
     def get_dashboard(conn, drone_id: str) -> dict | None:
         """API-04. 최신 두 이미지, 다음 순번, 촬영 시각을 포함한 메인 화면."""
         _check_id(drone_id)
-        row = drone_dao.get_dashboard(conn, drone_id)
-        if row is None:
+        screen = CCTVDAO().get_drone(conn, drone_id)
+        if screen is None:
             return None
+        row = drone_summary(screen)
+        stamp = screen["capture_time"]
+        if isinstance(stamp, datetime) and stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=KST)
         # CCTV/명세서의 area는 현재 DashboardResponse에서 areas로 선언돼 있다.
         return {
             "drone_id": row["drone_id"],
             "drone_name": row["drone_name"],
             "status": row["status"],
             "areas": row["area"],
-            "capture_time": row["capture_time"],
+            "capture_time": stamp,
         }
 
     @staticmethod
@@ -106,7 +112,11 @@ class DashboardDAO:
     @staticmethod
     def get_active_count(conn) -> dict:
         """API-06. 사용 중과 복귀 중은 active, 미사용은 idle로 집계한다."""
-        return drone_dao.get_usage_counts(conn)
+        return one(
+            conn,
+            """SELECT COUNT(CASE WHEN status IN (1,2) THEN 1 END) AS active,
+            COUNT(CASE WHEN status=0 THEN 1 END) AS idle FROM drone WHERE del_yn='N'""",
+        )
 
     get_usage_counts = get_active_count
 

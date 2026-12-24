@@ -6,9 +6,17 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+from schema import cctv_schemas
+
+# 팀의 dashboard_schemas는 cctv_schemas를 최상위 모듈명으로 가져온다.
+with patch.dict(sys.modules, {"cctv_schemas": cctv_schemas}):
+    from schema.dashboard_schemas import DashboardResponse, GraphResponse
 
 from dao import cctv_dao, drone_dao, report_dao
 from dao.auth_dao import AuthDAO
@@ -293,12 +301,33 @@ class Cases(unittest.TestCase):
         self.db.execute("UPDATE drone SET del_yn='Y'")
         self.assertEqual(cctv_dao.get_cctvs(self.c), {"drones": []})
 
+    def test_cctv_nested_models(self):
+        self.db.execute("INSERT INTO image VALUES('i1',1,'a','c','d','2026-12-01 03:00')")
+        result = cctv_dao.get_cctv(self.c)
+        self.assertIsInstance(result, cctv_schemas.CCTVResponse)
+        self.assertEqual(result.model_dump(), cctv_dao.get_cctvs(self.c))
+        drone = next(d for d in result.drones if d.drone_id == "f415752514d94552")
+        self.assertIsInstance(drone, cctv_schemas.DroneSummary)
+        self.assertIsInstance(drone.area, cctv_schemas.AreaSummary)
+        self.assertIsInstance(drone.area.itmes[0], cctv_schemas.CCTVImage)
+        self.assertEqual(drone.area.itmes[0].orig_id, "i1")
+
+    def test_cctv_rejects_invalid_frame(self):
+        self.db.execute("INSERT INTO image VALUES('123456789',1,'a','c','d','2026-12-01 03:00')")
+        with self.assertRaises(ValidationError) as caught:
+            cctv_dao.get_cctvs(self.c)
+        error = caught.exception.errors()[0]
+        self.assertEqual(error["loc"][-1], "orig_id")
+        self.assertEqual(error["type"], "string_too_long")
+
     def test_service_dashboard(self):
         row = drone_dao.get_dashboard(self.c, "f415752514d94552")
         self.assertEqual(row["area"]["area_name"], "가")
         self.assertIsNone(row["capture_time"])
         self.assertIsNone(drone_dao.get_dashboard(self.c, "missing"))
-        self.assertIsNone(drone_dao.get_dashboard(self.c, "cbbc4d3d664c4752")["area"])
+        idle = drone_dao.get_dashboard(self.c, "cbbc4d3d664c4752")
+        self.assertIsNone(idle["area"])
+        self.assertIsNone(DashboardResponse.model_validate(idle).areas)
 
     def test_service_graph(self):
         did = "f415752514d94552"
@@ -311,6 +340,7 @@ class Cases(unittest.TestCase):
         INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0);
         """)
         graph = drone_dao.get_graph(self.c, did, now=datetime(2026, 12, 1, 14, 15))
+        self.assertEqual(GraphResponse.model_validate(graph).drone_id, did)
         self.assertEqual([t.hour for t in graph["times"]], list(range(9, 15)))
         self.assertEqual(graph["times"][0].isoformat(), "2026-12-01T09:00:00+09:00")
         self.assertEqual(
@@ -337,7 +367,9 @@ class Cases(unittest.TestCase):
         ('i2',1,'b','c','d','2026-12-01 04:00'),('i3',1,'c','c','d','2026-12-01 05:00');
         """)
         row = drone_dao.get_dashboard(self.c, "f415752514d94552")
-        self.assertNotIn("areas", row)
+        dashboard = DashboardResponse.model_validate(row)
+        self.assertEqual(row["areas"], row["area"])
+        self.assertEqual(dashboard.areas.model_dump(), row["area"])
         self.assertEqual(row["capture_time"].isoformat(), "2026-12-01T05:00:00+09:00")
         area = row["area"]
         self.assertEqual(area, cctv_dao.get_cctvs(self.c)["drones"][1]["area"])
