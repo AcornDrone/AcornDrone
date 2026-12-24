@@ -1,0 +1,61 @@
+body {
+  --bs-body-bg: #0a0f14;
+}
+
+.auth-card {
+  --bs-card-bg: #0d151d;
+  --bs-card-border-color: #22303e;
+  --bs-card-border-radius: 0.75rem;
+
+  max-width: 420px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.auth-tabs {
+  --bs-nav-link-color: #8ea0b2;
+  --bs-nav-link-hover-color: #e6f4ff;
+  --bs-nav-pills-link-active-color: #e6f4ff;
+  --bs-nav-pills-link-active-bg: #0c2233;
+}
+
+.auth-tabs .nav-link {
+  background-color: #141c24;
+  border: 1px solid #273544;
+  font-weight: 600;
+}
+
+.auth-tabs .nav-link.active {
+  border-color: #2678a8;
+}
+
+.auth-action {
+  --bs-btn-bg: #0c2233;
+  --bs-btn-border-color: #2678a8;
+  --bs-btn-hover-bg: #123149;
+  --bs-btn-hover-border-color: #3493c3;
+  --bs-btn-active-bg: #123149;
+  --bs-btn-active-border-color: #3493c3;
+  --bs-btn-disabled-bg: #0c2233;
+  --bs-btn-disabled-border-color: #2678a8;
+}
+
+.gender-option {
+  background-color: var(--bs-tertiary-bg);
+  cursor: pointer;
+}
+
+.auth-status {
+  color: var(--bs-secondary-color);
+}
+
+.auth-status:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.auth-status[data-state="error"] {
+  color: var(--bs-danger-text-emphasis);
+}
+
+.auth-status[data-state="success"] {
+  color: var(--bs-success-text-emphasis);
+}
