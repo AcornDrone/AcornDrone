@@ -1,11 +1,11 @@
 """API-04,07,08. 촬영 시각 내림차순으로 첫 두 장과 다음 조회 위치를 제공한다."""
 
-from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
+# from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
 
 from . import has_column, query
 
 
-class CCTVDAO:
+class CCTVDAO2:
     def _sql(self, conn, *, detailed=False):
         telemetry = (
             "d.battery,d.altitude"
@@ -133,55 +133,12 @@ class CCTVDAO:
         return {"slots": slots}
 
 
-CctvDAO = CCTVDAO
 
+from schema.cctv_schemas import CCTVImage
 
-def _area_model(area: dict | None) -> AreaSummary | None:
-    if area is None:
-        return None
-    images = [CCTVImage.model_validate(frame) for frame in area["itmes"]]
-    return AreaSummary(
-        area_id=area["area_id"],
-        area_name=area["area_name"],
-        img_count=area["img_count"],
-        itmes=images,
-        next_after=area["next_after"],
-    )
-
-
-def area_summary(area):
-    """기존 서비스용 사전 형식."""
-    model = _area_model(area)
-    return None if model is None else model.model_dump()
-
-
-def drone_summary(row):
-    return {
-        "drone_id": row["drone_id"],
-        "drone_name": row["drone_name"],
-        "status": row["status"],
-        "area": area_summary(row["area"]),
-    }
-
-
-def _screens_for_response(conn, limit):
-    if type(limit) is not int or limit < 1:
-        raise ValueError("limit은 양의 정수여야 합니다.")
-    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
-
-
-def get_cctvs(conn, limit=4):
-    """기존 호출용. DB 식별자는 원문을 유지한다."""
-    return {
-        "drones": [drone_summary(row) for row in _screens_for_response(conn, limit)]
-    }
-
-
-def get_area_images(
-    conn, area_id: int, after: int = 0, limit: int = 10
-) -> list[CCTVImage]:
+def get_area_images(conn, area_id: int, after: int = 0, limit: int = 10) -> list[CCTVImage]:
     rows = CCTVDAO().get_images(conn, area_id, after, limit)
-    return [CCTVImage.model_validate(row) for row in rows]
+    return [model_validate(row) for row in rows]
 
 
 def get_drones(conn, limit: int = 4) -> list[DroneSummary]:
@@ -205,3 +162,54 @@ def get_cctv_response(conn, limit: int = 4) -> CCTVResponse:
 def get_cctv_responses(conn, limit: int = 4) -> list[CCTVResponse]:
     """router/cctv.py의 목록 응답. 화면 하나에 최대 4대."""
     return [get_cctv_response(conn, limit)]
+
+def get_cctvs(self, conn, limit=4):
+        """기존 호출용. DB 식별자는 원문을 유지한다."""
+        return {"drones": [self.drone_summary(row) for row in self._screens_for_response(conn, limit)]}
+
+def drone_summary(self, row):
+    return {
+        "drone_id": row["drone_id"],
+        "drone_name": row["drone_name"],
+        "status": row["status"],
+        "area": self.area_summary(row["area"])
+    }
+
+def area_summary(self, area):
+    """기존 서비스용 사전 형식."""
+    model = self._area_model(area)
+    return None if model is None else model.model_dump()
+
+def _area_model(area: dict | None) -> AreaSummary | None:
+    if area is None:
+        return None
+    
+    images = [CCTVImage.model_validate(frame) for frame in area["itmes"]]
+    return AreaSummary(
+        area_id=area["area_id"],
+        area_name=area["area_name"],
+        img_count=area["img_count"],
+        itmes=images,
+        next_after=area["next_after"],
+    )
+    
+def _screens_for_response(conn, limit):
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit은 양의 정수여야 합니다.")
+    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
+
+class CCTVDAO:
+    
+    def select_image():
+        pass
+    
+    def select_area():
+        pass 
+    
+    def select_drone():
+        pass
+    
+    def retrive_cctvs():
+        
+        drones=[]
+        return drones

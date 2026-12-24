@@ -17,3 +17,4 @@ def get_cctvs():
     return cctv_service.get_cctvs()
 
 
+# html router

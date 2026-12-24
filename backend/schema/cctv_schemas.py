@@ -19,7 +19,7 @@ class AreaSummary(BaseModel):
     
 # 드론 이름 및 상태
 class DroneSummary(BaseModel):
-    drone_id: str = Field(max_length=7)
+    drone_id: str = Field(max_length=32) # uuid 2byte * 16
     drone_name: str = Field(max_length=50)
     area: AreaSummary | None
     status: Literal[0,1,2]

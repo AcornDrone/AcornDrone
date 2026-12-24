@@ -1,6 +1,6 @@
 # 대시보드 컨트롤러
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, status
 from typing import Annotated
 
 from router.deps import require_login
