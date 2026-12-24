@@ -1,19 +1,17 @@
 """API-04~06,08,24~28. 실제 기체 제어 없이 DB의 데모 배치를 변경한다."""
 
-from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from schema.cctv_schemas import DroneSummary
 
-from . import execute, has_column, one, query, require
+from . import dashboard_dao, execute, has_column, one, query, require
 from .cctv_dao import CCTVDAO, drone_summary
 
 if TYPE_CHECKING:
-    from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse
     from schema.drone_schemas import ChangeAreaRequest
 
-KST = timezone(timedelta(hours=9))
+KST = dashboard_dao.KST
 
 
 class DroneDAO(CCTVDAO):
@@ -26,11 +24,7 @@ class DroneDAO(CCTVDAO):
     do_select_one = get_drone_status
 
     def get_active_count(self, conn):
-        return one(
-            conn,
-            """SELECT COUNT(CASE WHEN status IN (1,2) THEN 1 END) AS active,
-            COUNT(CASE WHEN status=0 THEN 1 END) AS idle FROM drone WHERE del_yn='N'""",
-        )
+        return dashboard_dao.get_active_count(conn)
 
     def _assign(self, conn, drone_id, zone_id):
         # 잠금 순서를 통일하고 기존 배치 확인 후에만 이동한다.
@@ -146,52 +140,26 @@ class DroneDAO(CCTVDAO):
         return item
 
     def get_graph(self, conn, drone_id, *, now=None):
-        """탐지 일시(Oracle DATE, 한국 시각) 기준으로 현재 정시와 앞선 5개 정시를 집계한다."""
+        """기존 클래스 호출에서 제공하던 이미지 경로와 graph_data를 유지한다."""
+        graph = dashboard_dao.get_graph(conn, drone_id, now=now)
+        if graph is None:
+            return None
         screen = self.get_drone(conn, drone_id)
         if screen is None:
             return None
-        now = now or datetime.now(KST)
-        if now.tzinfo is not None:
-            now = now.astimezone(KST).replace(tzinfo=None)
-        start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=5)
-        times = [start + timedelta(hours=i) for i in range(6)]
-        rows = query(
-            conn,
-            """
-          SELECT TRUNC(t.det_dt,'HH24') AS bucket,t.obj_cls,COUNT(*) AS cnt
-          FROM image i JOIN detection t ON t.orig_id=i.orig_id
-          WHERE i.area_id=:aid AND t.det_dt>=:start_dt AND t.det_dt<=:end_dt
-          GROUP BY TRUNC(t.det_dt,'HH24'),t.obj_cls""",
-            {"aid": screen["area_id"], "start_dt": start, "end_dt": now},
-        )
-        values = {(r["bucket"], r["obj_cls"]): r["cnt"] for r in rows}
-        series = [
-            {
-                "label": o["obj_name"],
-                "counts": [values.get((t, o["obj_cls"]), 0) for t in times],
-            }
-            for o in query(
-                conn, "SELECT obj_cls,obj_name FROM object_code ORDER BY obj_cls"
-            )
-        ]
-        times = [t.replace(tzinfo=KST) for t in times]
         return {
-            "drone_id": drone_id,
+            **graph,
             "result_url": screen["result_url"],
-            "times": times,
-            "series": series,
-            "graph_data": {"time": times, "series": series},
+            "graph_data": {"time": graph["times"], "series": graph["series"]},
         }
 
 
 def get_dashboard(conn, drone_id):
-    row = DroneDAO().get_dashboard(conn, drone_id)
+    """서비스 응답용 areas와 기존 DAO 호출용 area를 함께 제공한다."""
+    row = dashboard_dao.get_dashboard(conn, drone_id)
     if row is None:
         return None
-    stamp = row["capture_time"]
-    if isinstance(stamp, datetime) and stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=KST)
-    return {**drone_summary(row), "capture_time": stamp}
+    return {**row, "area": row["areas"]}
 
 
 def change_areas(conn, drone_id, area_id):
@@ -202,47 +170,13 @@ def change_areas(conn, drone_id, area_id):
     return drone_summary(dao.get_drone(conn, drone_id))
 
 
-def get_graph(conn, drone_id, *, now=None):
-    row = DroneDAO().get_graph(conn, drone_id, now=now)
-    if row is None or not row["series"]:
-        return None
-    return {k: row[k] for k in ("drone_id", "times", "series")}
-
-
-def get_usage_counts(conn):
-    return DroneDAO().get_active_count(conn)
-
-
-get_active_count = get_usage_counts
-
-
-# 대시보드 스키마는 호출 시에만 로드해 다른 DAO의 import와 분리한다.
-def get_dashboard_model(conn, drone_id: str) -> "DashboardResponse | None":
-    from schema.dashboard_schemas import DashboardResponse
-
-    row = get_dashboard(conn, drone_id)
-    if row is None:
-        return None
-    return DashboardResponse(
-        drone_id=row["drone_id"],
-        drone_name=row["drone_name"],
-        status=row["status"],
-        areas=row["area"],
-        capture_time=row["capture_time"],
-    )
-
-
-def get_graph_model(conn, drone_id: str, *, now=None) -> "GraphResponse | None":
-    from schema.dashboard_schemas import GraphResponse
-
-    row = get_graph(conn, drone_id, now=now)
-    return None if row is None else GraphResponse.model_validate(row)
-
-
-def get_usage_model(conn) -> "UsageResponse":
-    from schema.dashboard_schemas import UsageResponse
-
-    return UsageResponse.model_validate(get_usage_counts(conn))
+# 기존 서비스의 drone_dao 호출 경로를 유지하고 대시보드 로직은 한 곳에서 관리한다.
+get_graph = dashboard_dao.get_graph
+get_usage_counts = dashboard_dao.get_usage_counts
+get_active_count = dashboard_dao.get_active_count
+get_dashboard_model = dashboard_dao.get_dashboard_model
+get_graph_model = dashboard_dao.get_graph_model
+get_usage_model = dashboard_dao.get_usage_model
 
 
 def change_areas_model(

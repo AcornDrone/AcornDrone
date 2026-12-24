@@ -170,13 +170,6 @@ def _screens_for_response(conn, limit):
     return CCTVDAO().get_drones(conn)[: min(limit, 4)]
 
 
-def get_cctvs(conn, limit=4):
-    """기존 호출용. DB 식별자는 원문을 유지한다."""
-    return {
-        "drones": [drone_summary(row) for row in _screens_for_response(conn, limit)]
-    }
-
-
 def get_area_images(
     conn, area_id: int, after: int = 0, limit: int = 10
 ) -> list[CCTVImage]:
@@ -189,7 +182,8 @@ def get_drones(conn, limit: int = 4) -> list[DroneSummary]:
     return [
         DroneSummary(
             drone_id=row["drone_id"],
-            drone_name=row["drone_name"],
+            # 이름이 NULL인 기체만 CCTV 표시명으로 ID를 사용한다.
+            drone_name=row["drone_name"] if row["drone_name"] is not None else row["drone_id"],
             area=_area_model(row["area"]),
             status=row["status"],
         )
@@ -197,11 +191,19 @@ def get_drones(conn, limit: int = 4) -> list[DroneSummary]:
     ]
 
 
-def get_cctv_response(conn, limit: int = 4) -> CCTVResponse:
-    """cctv_service.get_cctvs의 단일 응답."""
+def get_cctv(conn, limit: int = 4) -> CCTVResponse:
+    """API-07. 이미지, 작전지, 기체를 검증한 뒤 한 화면의 응답을 만든다."""
     return CCTVResponse(drones=get_drones(conn, limit))
 
 
+def get_cctvs(conn, limit: int = 4) -> dict:
+    """cctv_service.get_cctvs에서 사용하는 기존 사전 형식을 유지한다."""
+    return get_cctv(conn, limit=limit).model_dump()
+
+
+# 이전에 단일 응답 또는 응답 목록을 요청하던 호출부와 호환한다.
+get_cctv_response = get_cctv
+
+
 def get_cctv_responses(conn, limit: int = 4) -> list[CCTVResponse]:
-    """router/cctv.py의 목록 응답. 화면 하나에 최대 4대."""
-    return [get_cctv_response(conn, limit)]
+    return [get_cctv(conn, limit=limit)]
