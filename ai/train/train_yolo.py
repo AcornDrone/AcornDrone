@@ -5,7 +5,7 @@ from pathlib import Path
 if not __package__ or __package__ in ("train", "test"):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from args.args_yolo import main_args, parse_args
+from ai.args.args_yolo import main_args, parse_args
 from ultralytics.models.yolo.detect import DetectionTrainer
 from ai.utils import OriginalDataset, WeatherDetectDataset
 

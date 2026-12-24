@@ -14,7 +14,7 @@ from torchvision.utils import save_image
 if not __package__ or __package__ in ("train", "test"):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from args.args_unet import main_args
+from ai.args.args_unet import main_args
 from ai.models.unet import build_model
 from ai.utils import WeatherDataset
 from ai.utils.logger import setup_logger

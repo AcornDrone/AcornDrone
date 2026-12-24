@@ -13,6 +13,8 @@ def main_args(mode="train"):
     parser.add_argument("--save_path", type=Path, default=Path("checkpoints"))
     parser.add_argument("--result_dir", type=Path, default=Path("results"))
     parser.add_argument("--device", default=None, help="cpu, 0 등 (기본 자동 선택)")
+    
+    # 노트북 관련 성능
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("-b", "--batch_size", type=int, default=4)
     parser.add_argument("--imgsz", type=int, default=640)
@@ -23,7 +25,7 @@ def main_args(mode="train"):
         weights.add_argument("-p", "--pretrained", help="초기 가중치 경로 (기본 yolo26n.pt)") 
         weights.add_argument("--resume", type=Path, help="학습 재개용 last.pt")
         parser.add_argument("--seed", type=int, default=42)
-        parser.add_argument("--epochs", type=int, default=100)
+        parser.add_argument("--epochs", type=int, default=1)
         parser.add_argument("--lr", type=float, default=None, help="지정 시 AdamW 초기 학습률")
     else:
         parser.add_argument("--checkpoint", type=Path, required=True)

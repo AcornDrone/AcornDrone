@@ -15,7 +15,7 @@ if not __package__ or __package__ in ("train", "test"):
 
 from ai.models.unet import build_model
 from ai.utils import WeatherDataset, setup_logger, psnr, ssim
-from args.args_unet import main_args
+from ai.args.args_unet import main_args
 from ai.train.train_unet_colab import parse_colab_args, validate
 from ai.utils.weather_report import WeatherReport, weather_names
 from datetime import datetime
