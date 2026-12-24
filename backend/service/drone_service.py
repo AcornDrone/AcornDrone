@@ -12,4 +12,3 @@ def change_areas(drone_id, request: ChangeAreaRequest):
         status=None,
         area=area
     )
-
