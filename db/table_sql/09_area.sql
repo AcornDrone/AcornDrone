@@ -7,7 +7,7 @@
 -- area_id는 area_code의 번호를 그대로 쓰는 PK이자 FK (식별 관계)
 CREATE TABLE area (
     area_id    NUMBER(3)       NOT NULL,
-    drone_id   VARCHAR2(7),
+    drone_id   CHAR(16),
     area_info  NVARCHAR2(200),
     del_yn     CHAR(1)         DEFAULT 'N' NOT NULL,
     reg_dt     DATE            DEFAULT SYSDATE NOT NULL,
@@ -26,10 +26,10 @@ COMMENT ON COLUMN area.reg_dt    IS '등록일';
 
 -- 기본 데이터
 -- 작전지 운용 정보 (area_code 번호를 그대로 사용)
-INSERT INTO area (area_id, drone_id, area_info) VALUES (1, 'drone01', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (2, 'drone02', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (3, 'drone03', NULL);
-INSERT INTO area (area_id, drone_id, area_info) VALUES (4, 'drone04', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (1, 'f415752514d94552', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (2, 'cbbc4d3d664c4752', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (3, '73a9a17cf0644ccd', NULL);
+INSERT INTO area (area_id, drone_id, area_info) VALUES (4, 'aa77208861424c72', NULL);
 INSERT INTO area (area_id, drone_id, area_info) VALUES (5, NULL,      NULL);
 
 COMMIT;

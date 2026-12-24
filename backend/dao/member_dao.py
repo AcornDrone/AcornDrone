@@ -9,6 +9,14 @@ from datetime import date
 
 import oracledb
 
+if __package__:
+    from . import execute, has_column, one, page_query, query, require
+    from .user_grade import Role
+else:
+    # backend와 backend/dao를 경로에 등록한 기존 DTO 테스트용
+    from dao import execute, has_column, one, page_query, query, require
+    from dao.user_grade import Role
+
 
 def _values(obj):
     """dict 또는 필드가 속성으로 정의된 DTO를 읽는다."""
@@ -38,9 +46,18 @@ class MemberDAO:
     """member 테이블 접근. 변경 메서드는 처리한 행 수를 반환한다."""
 
     _PROFILE = (
-        "member_no", "grade", "approve_account", "account_lock",
-        "login_fail_cnt", "name", "unit_name", "rank", "gender",
-        "birth_dt", "reg_dt", "death_dt",
+        "member_no",
+        "grade",
+        "approve_account",
+        "account_lock",
+        "login_fail_cnt",
+        "name",
+        "unit_name",
+        "rank",
+        "gender",
+        "birth_dt",
+        "reg_dt",
+        "death_dt",
     )
 
     @staticmethod
@@ -54,21 +71,31 @@ class MemberDAO:
             cursor.execute(sql, params)
             return cursor.rowcount
 
-    def do_save(self, conn: oracledb.Connection, member: object) -> int:  # (가칭)
+    def do_save(self, conn: oracledb.Connection, member: object) -> int:
         """일반 회원 가입. 권한과 승인 상태는 가입 요청에서 받지 않는다."""
         sql = """
             INSERT INTO member (
                 member_no, password, grade, approve_account, account_lock,
                 login_fail_cnt, name, unit_name, rank, gender, birth_dt, reg_dt
             ) VALUES (
-                :member_no, :password, 'USER', 'N', 'N',
+                :member_no, :password, 'user', 'N', 'N',
                 0, :name, :unit_name, :rank, :gender, :birth_dt, SYSDATE
             )
         """
-        fields = ("member_no", "password", "name", "unit_name", "rank", "gender", "birth_dt")
+        fields = (
+            "member_no",
+            "password",
+            "name",
+            "unit_name",
+            "rank",
+            "gender",
+            "birth_dt",
+        )
         return self._execute(conn, sql, **_fields(member, fields))
 
-    def do_select_one(self, conn: oracledb.Connection, member_no: object) -> dict | None:  # (가칭)
+    def do_select_one(
+        self, conn: oracledb.Connection, member_no: object
+    ) -> dict | None:
         """군번으로 회원 한 명을 조회한다. 비밀번호는 제외한다."""
         sql = f"SELECT {', '.join(self._PROFILE)} FROM member WHERE member_no = :member_no"
         with conn.cursor() as cursor:
@@ -78,14 +105,20 @@ class MemberDAO:
 
     def get_all(self, conn: oracledb.Connection) -> list[dict]:
         with conn.cursor() as cursor:
-            cursor.execute(f"SELECT {', '.join(self._PROFILE)} FROM member "
-                           "ORDER BY reg_dt DESC, member_no")
+            cursor.execute(
+                f"SELECT {', '.join(self._PROFILE)} FROM member "
+                "ORDER BY reg_dt DESC, member_no"
+            )
             self.set_rowfactory(cursor)
             return cursor.fetchall()
 
     def do_retrieve(
-        self, conn: oracledb.Connection, search=None, page_size: int = 10,
-        *, page_no: int = 1
+        self,
+        conn: oracledb.Connection,
+        search=None,
+        page_size: int = 10,
+        *,
+        page_no: int = 1,
     ) -> list[dict]:
         """do_retrieve(conn, search)와 기존 (conn, page_no, page_size) 지원.
         search_div는 10 군번, 20 이름이며 검색어로 시작하는 행을 찾는다.
@@ -111,7 +144,7 @@ class MemberDAO:
             where = f"WHERE INSTR({columns[div]}, :search_word) = 1"
             params["search_word"] = word
         sql = f"""
-            SELECT {', '.join(self._PROFILE)},
+            SELECT {", ".join(self._PROFILE)},
                    ROW_NUMBER() OVER (ORDER BY reg_dt DESC, member_no) AS no,
                    COUNT(*) OVER () AS total_cnt
               FROM member
@@ -124,18 +157,20 @@ class MemberDAO:
             self.set_rowfactory(cursor)
             return cursor.fetchall()
 
-    def get_count(self, conn: oracledb.Connection) -> int:  # (가칭)
+    def get_count(self, conn: oracledb.Connection) -> int:
         with conn.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM member")
             return cursor.fetchone()[0]
 
-    def check_member_no(self, conn: oracledb.Connection, member_no: str) -> bool:  # (가칭)
+    def check_member_no(self, conn: oracledb.Connection, member_no: str) -> bool:
         """이미 등록된 군번이면 True를 반환한다."""
         with conn.cursor() as cursor:
-            cursor.execute("SELECT 1 FROM member WHERE member_no = :member_no", member_no=member_no)
+            cursor.execute(
+                "SELECT 1 FROM member WHERE member_no = :member_no", member_no=member_no
+            )
             return cursor.fetchone() is not None
 
-    def do_update(self, conn: oracledb.Connection, member: object) -> int:  # (가칭)
+    def do_update(self, conn: oracledb.Connection, member: object) -> int:
         """기본 인적 사항을 일괄 수정한다."""
         sql = """
             UPDATE member
@@ -146,25 +181,33 @@ class MemberDAO:
         fields = ("member_no", "name", "unit_name", "rank", "gender", "birth_dt")
         return self._execute(conn, sql, **_fields(member, fields))
 
-    def do_delete(self, conn: oracledb.Connection, member_no: object) -> int:  # (가칭)
+    def do_delete(self, conn: oracledb.Connection, member_no: object) -> int:
         """물리 삭제. ERD의 board 테이블이 필요하며 게시글 작성자는 제외한다."""
+        self._guard(conn, _number(member_no))
         sql = """
             DELETE FROM member WHERE member_no = :member_no
                AND NOT EXISTS (SELECT 1 FROM board WHERE member_no = :member_no)
         """
         return self._execute(conn, sql, member_no=_number(member_no))
 
-    def get_login_info(self, conn: oracledb.Connection, member_no: str) -> dict | None:  # (가칭)
+    def get_login_info(self, conn: oracledb.Connection, member_no: str) -> dict | None:
         """인증 내부에서만 사용한다. 반환값을 로그나 API 응답에 포함하지 않는다."""
-        fields = ("member_no", "password", "grade", "approve_account",
-                  "account_lock", "login_fail_cnt", "death_dt")
+        fields = (
+            "member_no",
+            "password",
+            "grade",
+            "approve_account",
+            "account_lock",
+            "login_fail_cnt",
+            "death_dt",
+        )
         sql = f"SELECT {', '.join(fields)} FROM member WHERE member_no = :member_no"
         with conn.cursor() as cursor:
             cursor.execute(sql, member_no=_number(member_no))
             self.set_rowfactory(cursor)
             return cursor.fetchone()
 
-    def increase_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+    def increase_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:
         """실패 횟수 증가와 5회 이상 잠금을 한 문장에서 처리한다."""
         sql = """
             UPDATE member
@@ -174,56 +217,202 @@ class MemberDAO:
         """
         return self._execute(conn, sql, member_no=member_no)
 
-    def reset_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
+    def reset_login_fail_cnt(self, conn: oracledb.Connection, member_no: str) -> int:
         """로그인 성공 시 사용하며 잠긴 계정은 변경하지 않는다."""
         sql = """UPDATE member SET login_fail_cnt = 0
                   WHERE member_no = :member_no AND account_lock = 'N'"""
         return self._execute(conn, sql, member_no=member_no)
 
-    def lock_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
-        sql = "UPDATE member SET account_lock = 'Y' WHERE member_no = :member_no"
-        return self._execute(conn, sql, member_no=member_no)
+    def lock_account(self, conn: oracledb.Connection, member_no: str) -> int:
+        return self.lock(conn, member_no)
 
-    def unlock_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭)
-        sql = """UPDATE member SET account_lock = 'N', login_fail_cnt = 0
-                  WHERE member_no = :member_no"""
-        return self._execute(conn, sql, member_no=member_no)
+    def unlock_account(self, conn: oracledb.Connection, member_no: str) -> int:
+        return self.unlock(conn, member_no)
 
-    def approve_account(self, conn: oracledb.Connection, member_no: str) -> int:  # (가칭) 메서드명
-        sql = """UPDATE member SET approve_account = 'Y'
-                  WHERE member_no = :member_no AND approve_account = 'N'"""
-        return self._execute(conn, sql, member_no=member_no)
+    def approve_account(self, conn: oracledb.Connection, member_no: str) -> int:
+        return self.approve(conn, member_no)
 
-    def update_password(  # (가칭)
+    def update_password(
         self, conn: oracledb.Connection, member_no: str, password: str
     ) -> int:
         sql = "UPDATE member SET password = :password WHERE member_no = :member_no"
         return self._execute(conn, sql, member_no=member_no, password=password)
 
-    def update_grade(self, conn: oracledb.Connection, member_no: str, grade: str) -> int:  # (가칭)
-        grade = grade.upper()
-        if grade not in ("SUPER", "ADMIN", "USER"):
-            raise ValueError("허용되지 않은 회원 등급입니다.")
-        sql = "UPDATE member SET grade = :grade WHERE member_no = :member_no"
-        return self._execute(conn, sql, member_no=member_no, grade=grade)
+    def update_grade(
+        self, conn: oracledb.Connection, member_no: str, grade: str
+    ) -> int:
+        return self.update_role(conn, member_no, grade)
 
-    def update_death_dt(  # (가칭)
+    def update_death_dt(
         self, conn: oracledb.Connection, member_no: str, death_dt: date | None
     ) -> int:
+        if death_dt is not None:
+            self._guard(conn, member_no)
         sql = "UPDATE member SET death_dt = :death_dt WHERE member_no = :member_no"
         return self._execute(conn, sql, member_no=member_no, death_dt=death_dt)
 
-    def get_pending_members(self, conn: oracledb.Connection) -> list[dict]:  # (가칭)
+    def get_pending_members(self, conn: oracledb.Connection) -> list[dict]:
         """승인 대기 회원을 가입 순서로 조회한다."""
         sql = f"""
-            SELECT {', '.join(self._PROFILE)} FROM member
-             WHERE approve_account = 'N' ORDER BY reg_dt, member_no
+            SELECT {", ".join(self._PROFILE)} FROM member
+             WHERE ({self._status(conn)}) = 'pending' ORDER BY reg_dt, member_no
         """
         with conn.cursor() as cursor:
             cursor.execute(sql)
             self.set_rowfactory(cursor)
             return cursor.fetchall()
 
+    # 관리자 및 마이페이지 회원 관리
+    def _status(self, conn):
+        extra = ""
+        if has_column(conn, "member", "inactive_yn"):
+            extra += " WHEN inactive_yn='Y' THEN 'inactive'"
+        if has_column(conn, "member", "rejected_yn"):
+            extra += " WHEN rejected_yn='Y' THEN 'rejected'"
+        return f"""CASE WHEN death_dt IS NOT NULL THEN 'inactive' {extra}
+                    WHEN account_lock='Y' THEN 'locked'
+                    WHEN approve_account='N' THEN 'pending' ELSE 'active' END"""
 
-# (가칭) 초안의 클래스명으로 import하는 코드도 지원한다.
+    def find_page(self, conn, page=1, page_size=20, status=None):
+        sql = f"""SELECT member_no AS user_id,LOWER(grade) AS role,
+            {self._status(conn)} AS status FROM member"""
+        params = {}
+        if status is not None:
+            if status not in ("pending", "active", "locked", "inactive", "rejected"):
+                raise ValueError("회원 상태 오류")
+            sql = f"SELECT * FROM ({sql}) WHERE status=:state"
+            params["state"] = status
+        return page_query(conn, sql, "user_id", params, page, page_size)
+
+    def find_detail(self, conn, user_id):
+        row = one(
+            conn,
+            f"""SELECT member_no AS user_id,LOWER(grade) AS role,
+            {self._status(conn)} AS status,name,rank,unit_name AS unit,gender,
+            TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE),birth_dt)/12) AS age
+            FROM member WHERE member_no=:uid_value""",
+            uid_value=user_id,
+        )
+        if row is not None:
+            if has_column(conn, "member_drone", "drone_id"):
+                rows = query(
+                    conn,
+                    """SELECT md.drone_id FROM member_drone md
+                    JOIN drone d ON md.drone_id=d.drone_id
+                    WHERE md.member_no=:id_value AND d.del_yn='N' ORDER BY md.drone_id""",
+                    {"id_value": user_id},
+                )
+                row["drone_ids"] = [r["drone_id"] for r in rows]
+            else:
+                row["drone_ids"] = []
+        return row
+
+    def save_guide(self, conn, user_id, guide_seen=True):
+        require(conn, "member", "guide_seen")
+        if not isinstance(guide_seen, bool):
+            raise TypeError("guide_seen은 bool이어야 합니다.")
+        return execute(
+            conn,
+            "UPDATE member SET guide_seen=:seen WHERE member_no=:id_value",
+            seen="Y" if guide_seen else "N",
+            id_value=user_id,
+        )
+
+    def get_guide(self, conn, user_id):
+        require(conn, "member", "guide_seen")
+        row = one(
+            conn,
+            "SELECT guide_seen FROM member WHERE member_no=:id_value",
+            id_value=user_id,
+        )
+        return None if row is None else row["guide_seen"] == "Y"
+
+    def approve(self, conn, user_id, approved=True):
+        if not isinstance(approved, bool):
+            raise TypeError("approved는 bool이어야 합니다.")
+        if not approved:
+            require(conn, "member", "rejected_yn")
+        change = (
+            "approve_account='Y'" if approved else "rejected_yn='Y',account_lock='Y'"
+        )
+        return execute(
+            conn,
+            f"""UPDATE member SET {change}
+            WHERE member_no=:id_value AND ({self._status(conn)})='pending'""",
+            id_value=user_id,
+        )
+
+    def _guard(self, conn, user_id):
+        # 마지막 활성 최고관리자 변경을 직렬화한다. 서비스에서 다른 회원을 잠그기 전에 호출한다.
+        rows = query(
+            conn,
+            """SELECT member_no FROM member WHERE LOWER(grade)='super'
+            AND approve_account='Y' AND account_lock='N' AND death_dt IS NULL
+            ORDER BY member_no FOR UPDATE""",
+        )
+        if len(rows) == 1 and rows[0]["member_no"] == user_id:
+            raise ValueError("마지막 활성 최고관리자는 변경할 수 없습니다.")
+
+    def deactivate(self, conn, user_id):
+        require(conn, "member", "inactive_yn")
+        self._guard(conn, user_id)
+        return execute(
+            conn,
+            """UPDATE member SET inactive_yn='Y',account_lock='Y'
+            WHERE member_no=:id_value AND inactive_yn='N'""",
+            id_value=user_id,
+        )
+
+    def lock(self, conn, user_id, reason=None):
+        self._guard(conn, user_id)
+        change, params = "account_lock='Y'", {}
+        if reason is not None:
+            require(conn, "member", "lock_reason")
+            change += ", lock_reason=:why"
+            params["why"] = reason
+        return execute(
+            conn,
+            f"""UPDATE member SET {change}
+            WHERE member_no=:id_value AND ({self._status(conn)})='active'""",
+            id_value=user_id,
+            **params,
+        )
+
+    def unlock(self, conn, user_id):
+        extra = ",lock_reason=NULL" if has_column(conn, "member", "lock_reason") else ""
+        return execute(
+            conn,
+            f"""UPDATE member SET account_lock='N',login_fail_cnt=0{extra}
+            WHERE member_no=:id_value AND ({self._status(conn)})='locked'""",
+            id_value=user_id,
+        )
+
+    def update_role(self, conn, user_id, role):
+        value = Role(role.lower()).value
+        if value != "super":
+            self._guard(conn, user_id)
+        return execute(
+            conn,
+            """UPDATE member SET grade=:new_role
+            WHERE member_no=:id_value""",
+            new_role=value,
+            id_value=user_id,
+        )
+
+
 MemberDao = MemberDAO
+
+# 관리자/마이페이지 호출명. 회원 탈퇴는 데이터 보존을 위해 비활성화 경로만 사용한다.
+_members = MemberDAO()
+get_users = _members.find_page
+get_user_details = _members.find_detail
+approve_user = _members.approve
+lock_user = _members.lock
+unlock_user = _members.unlock
+delete_users = _members.deactivate
+update_role = _members.update_role
+
+
+def delete_account(conn, member_no: str) -> int:
+    """로그인 검증을 마친 서비스에서 전달한 본인 군번만 사용한다."""
+    return _members.deactivate(conn, member_no)

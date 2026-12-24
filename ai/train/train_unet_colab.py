@@ -1,3 +1,4 @@
+import sys
 import random
 from pathlib import Path
 from datetime import datetime
@@ -10,15 +11,16 @@ from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 from torchvision.utils import save_image
 
-from args import main_args
-from models import *
+if not __package__ or __package__ in ("train", "test"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-
-from utils import WeatherDataset
-from utils.logger import setup_logger
-from utils.metrics import psnr,ssim
-from utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
-from utils.weather_report import WeatherReport, weather_names
+from ai.args.args_unet import main_args
+from ai.models.unet import build_model
+from ai.utils import WeatherDataset
+from ai.utils.logger import setup_logger
+from ai.utils.metrics import psnr,ssim
+from ai.utils.checkpoint import save_checkpoint, resume_checkpoint, load_pretrained
+from ai.utils.weather_report import WeatherReport, weather_names
 
 
 MOUNT = Path("/content/drive")
@@ -60,7 +62,7 @@ def main():
     parser.add_argument("--result_dir", type=str, default="./results")
     args = parse_colab_args(parser)
 
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     run = datetime.now().strftime("multihead_unet_%Y%m%d_%H%M%S_%f")
 
     checkpoint_dir = root / args.save_path / run
@@ -103,7 +105,7 @@ def main():
 
     names = weather_names(data_dir, args.num_classes)
     train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
-    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
+    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="valid", transform=val_transform)
 
     #-----------------------------
     # 3. Data Loader

@@ -1,6 +1,6 @@
 
 from pathlib import Path
-from ai.evaluate import load_model, restore_img
+from ai.test.test_unet import load_model, restore_img
 from torchvision.transforms.functional import to_pil_image
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent

@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 import json
 
@@ -7,6 +8,9 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from torchvision.transforms import v2 as transforms
 # from torchvision import transforms
+
+if not __package__ or __package__ in ("train", "test"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ai.models.unet import build_model
 
@@ -59,12 +63,10 @@ def restore_img(image_path, model, device):
 
 
 def main():
-    from utils import WeatherDataset, setup_logger, psnr, ssim
-    from args import main_args
-    from main import validate
-    from utils.weather_report import WeatherReport, weather_names
-    from torch.utils.tensorboard import SummaryWriter
-    writer = SummaryWriter('/logs/my_log_dir')  # path 수정 필요
+    from ai.utils import WeatherDataset, setup_logger, psnr, ssim
+    from args.args_unet import main_args
+    from ai.train.train_unet import validate
+    from ai.utils.weather_report import WeatherReport, weather_names
     # 1. device
     parser = main_args()
     parser.add_argument("--checkpoint", type=str, required=True)
@@ -72,7 +74,8 @@ def main():
     
     args = parser.parse_args()
     
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
+    args.checkpoint = str(root / args.checkpoint)
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     
     names = weather_names(root / args.data_dir, checkpoint["num_classes"])

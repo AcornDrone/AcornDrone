@@ -35,3 +35,4 @@ README_LOCAL.md
 
 # Private training data (relative to repository root)
 /ai/dataset/
+/ai/dummy/

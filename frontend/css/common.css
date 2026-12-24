@@ -1,0 +1,26 @@
+[data-bs-theme="dark"] {
+  --bs-font-sans-serif: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+  --bs-body-bg: #121417;
+  --bs-body-color: #f0f4f8;
+  --bs-secondary-color: #9aa5b1;
+  --bs-secondary-bg: #1d252e;
+  --bs-tertiary-bg: #171d24;
+  --bs-border-color: #2a3542;
+  --bs-border-radius: 0.5rem;
+  --bs-link-color-rgb: 96, 165, 250;
+  --bs-link-hover-color-rgb: 147, 197, 253;
+}
+
+.form-label {
+  color: var(--bs-secondary-color);
+}
+
+.form-control,
+.form-control:focus {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.form-control:focus {
+  border-color: var(--bs-primary-text-emphasis);
+  box-shadow: none;
+}
