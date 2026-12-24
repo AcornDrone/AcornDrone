@@ -2,23 +2,34 @@
 
 # 폴더 구조
 
-ai/
-├── models/
-│   └── unet.py          # U-Net 모델 정의
-│
-├── utils/
-│   ├── dataset.py       # 데이터셋 및 전처리
-│   ├── image.py         # 이미지 입출력
-│   └── metrics.py       # PSNR, SSIM
-│
-├── best.pt              # YOLO 가중치
-├── main.py              # 전체 실행 흐름
-├── train.py             # U-Net 학습
-├── restore.py           # 이미지 복원 및 환경 분류 추론
-├── detect_image.py      # YOLO 객체 탐지
-├── README.md
-└── .gitignore
+~~~text
+AcornDrone/
+|-- args/
+|   |-- args_unet.py
+|   +-- args_yolo.py
++-- ai/
+    |-- train/
+    |   |-- train_unet.py
+    |   |-- train_unet_colab.py
+    |   |-- train_yolo.py
+    |   +-- train_yolo_colab.py
+    |-- test/
+    |   |-- test_unet.py
+    |   |-- test_unet_colab.py
+    |   |-- test_yolo.py
+    |   +-- test_yolo_colab.py
+    |-- models/
+    |-- utils/
+    |-- create_dataset.py
+    +-- best.pt
+~~~
 
+~~~sh
+python -m ai.train.train_unet --help
+python -m ai.test.test_unet --help
+python -m ai.train.train_yolo --help
+python -m ai.test.test_yolo --help
+~~~
 
 # architecture
           Input Image
