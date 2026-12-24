@@ -1,40 +1,15 @@
-from fastapi import HTTPException # ?
+from core.database import DBConnection
+from dao import cctv_dao
+from schema.cctv_schemas import CCTVResponse
 
 
-from schema.cctv_schemas import *
+def get_cctvs() -> CCTVResponse:
+    """CCTV 화면에 표시할 기체 목록 조회"""
+    with DBConnection.get_connection() as conn:
+        cctvs = cctv_dao.get_cctvs(conn, limit=4)
 
+    # 조회 결과가 없으면 빈 기체 목록 반환
+    if cctvs is None:
+        return CCTVResponse(drones=[])
 
-
-def get_cctvs():
-    drones = list(get_drones())
-    return CCTVResponse(drones=drones)
-
-def get_drones():
-    areas = get_areas()
-    return DroneSummary(
-        drone_id=None,
-        drone_name=None,
-        status=None,
-        area=areas
-    )
-
-def get_areas():
-    items = list(get_area_images())
-    
-    return AreaSummary(
-        area_id=None,
-        area_name=None,
-        img_count=None,
-        items=items,
-        next_after=None
-    )
-
-# seq는 확인필요
-def get_area_images():
-    return CCTVImage(
-        seq=None,
-        orig_id=None,
-        original_url=None,
-        restored_url=None,
-        detected_url=None
-    )
+    return cctvs
