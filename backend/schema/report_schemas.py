@@ -21,7 +21,7 @@ class ReportResponse(BaseModel):
 # board_type을 dao에서만 쓰고 여기는 쓰지 않을건지
 class CreateReportRequest(BaseModel):
     title: str = Field(max_length=20, description="제목")
-    drone_id: str = Field(max_length=7, description="대상 기체 ID")
+    drone_id: str = Field(max_length=32, description="대상 기체 ID")
     content: str = Field(max_length=200, description="내용")
 
 class CreateReportResponse(BaseModel):
@@ -31,7 +31,7 @@ class CreateReportResponse(BaseModel):
 # 수정    
 class UpdateReportRequest(BaseModel):
     title: str = Field(max_length=20, description="제목")
-    drone_id: str = Field(max_length=7, description="대상 기체 ID")
+    drone_id: str = Field(max_length=32, description="대상 기체 ID")
     content: str = Field(max_length=200, description="내용")
 
 class UpdateReportResponse(BaseModel):

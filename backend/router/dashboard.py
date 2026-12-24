@@ -1,12 +1,11 @@
 # 대시보드 컨트롤러
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, status
 from typing import Annotated
 
 from router.deps import require_login
 from service import dashboard_service
-from schema.dashboard_schemas import DashboardResponse, GraphPoint, GraphResponse, UsageResponse, DashboardErrorResponse
-from schema.drone_schemas import Drone
+from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse, DashboardErrorResponse
 
 import logging
 
