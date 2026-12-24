@@ -105,7 +105,7 @@ def main():
 
     names = weather_names(data_dir, args.num_classes)
     train_dataset = WeatherDataset(root=data_dir, orig = orig_dir, split="train", transform=train_transform)
-    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="val",   transform=val_transform)
+    val_dataset   = WeatherDataset(root=data_dir, orig = orig_dir, split="valid", transform=val_transform)
 
     #-----------------------------
     # 3. Data Loader
