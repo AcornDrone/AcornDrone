@@ -90,13 +90,13 @@ async def create_demo_zones():
 @router.patch("/demo/zones/{zone_id}", operation_id="API-32", summary="작전 구역 수정", response_model=None,
                 responses={404: {"description": "Zones not found"}},
                 openapi_extra={"admin_ids": "admin_mission_03"})
-async def update_demo_zones(zone_id: str):
+async def update_demo_zones(zone_id: int):
     pass
 
 @router.delete("/demo/zones/{zone_id}", operation_id="API-33", summary="작전 구역 삭제", response_model=None,
                 responses={404: {"description": "Zones not found"}},
                 openapi_extra={"admin_ids": "admin_mission_04"})
-async def delete_demo_zones(zone_id: str):
+async def delete_demo_zones(zone_id: int):
     pass
 
 
@@ -111,14 +111,14 @@ async def create_notice():
 @router.patch("/notice/{notice_id}", operation_id="API-35", summary="공지 수정", response_model=None,
                 responses={404: {"description": "Notices not found"}},
                 openapi_extra={"admin_ids": "admin_notice_02"})
-async def update_notice(notice_id: str):
+async def update_notice(notice_id: int):
     pass
 
 
 @router.delete("/notice/{notice_id}", operation_id="API-36", summary="공지 삭제", response_model=None,
                 responses={404: {"description": "Notices not found"}},
                 openapi_extra={"admin_ids": "admin_notice_03"})
-async def delete_notice(notice_id: str):
+async def delete_notice(notice_id: int):
     pass
 
 @router.post("/faqs", operation_id="API-37", summary="FAQ 작성", response_model=None,
@@ -131,12 +131,12 @@ async def create_faqs():
 @router.patch("/faqs/{faqs_id}", operation_id="API-38", summary="FAQ 수정", response_model=None,
                 responses={404: {"description": "Faqs not found"}},
                 openapi_extra={"admin_ids": "admin_faqs_02"})
-async def update_faqs(faqs_id: str):
+async def update_faqs(faqs_id: int):
     pass
 
 
 @router.delete("/faqs/{faqs_id}", operation_id="API-39", summary="FAQ 삭제", response_model=None,
                 responses={404: {"description": "Faqs not found"}},
                 openapi_extra={"admin_ids": "admin_faqs_03"})
-async def delete_faqs(faqs_id: str):
+async def delete_faqs(faqs_id: int):
     pass

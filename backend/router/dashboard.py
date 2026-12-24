@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
                                     "description": "인증 실패"}})
 
 # 메인 화면 조회
-@router.get("/main/{drone_id}", operation_id="API-04", summary="대시보드 조회",
+@router.get("/main/{drone_id}", operation_id="API-04", summary="메인 화면 조회",
             status_code=status.HTTP_200_OK, response_model=DashboardResponse,
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Drone not found"}},
@@ -28,7 +28,7 @@ async def get_dashboard(drone_id: str):
     return dashboard_service.get_dashboard(drone_id)
 
 # 시간별 탐지 상세 그래프
-@router.get("/graph/{drone_id}", operation_id="API-05", summary="시간별 탐지 상세 그래프 조회", 
+@router.get("/graph/{drone_id}", operation_id="API-05", summary="시간별 탐지 상세 그래프", 
             status_code=status.HTTP_200_OK, response_model=GraphResponse,
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Graph not found"}},
