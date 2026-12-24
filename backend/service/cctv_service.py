@@ -50,7 +50,7 @@ def _build_image() -> CCTVImage:
     
     
     return CCTVImage(
-        seq=None,
+        area_seq=None,
         orig_id=None,
         original_url=None,
         restored_url=None,
