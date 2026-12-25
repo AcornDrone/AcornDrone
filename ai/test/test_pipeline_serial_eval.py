@@ -35,7 +35,7 @@ def main_args():
     parser = argparse.ArgumentParser(description="U-Net + YOLO serial evaluation (mAP)")
     parser.add_argument("--unet", type=Path, default=None, help="U-Net 체크포인트 (.pth)")
     parser.add_argument("--no_restore", action="store_true", help="복원 없이 원본으로 평가")
-    parser.add_argument("--yolo", type=Path, required=True, help="YOLO 체크포인트 (best.pt)")
+    parser.add_argument("--yolo", type=Path, required=True, help="YOLO 체크포인트 (yolo_best.pt)")
     parser.add_argument("--data_dir", type=Path, default=Path("dataset/total"),
                         help="data.yaml 이 있는 total 폴더")
     parser.add_argument("--split", choices=["valid", "test"], default="test")

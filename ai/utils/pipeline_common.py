@@ -28,7 +28,7 @@ def build_parser(mode):
                         help="U-Net 체크포인트(.pth). ai 폴더 기준 상대 경로 또는 절대 경로")
     parser.add_argument("--unet_random", action="store_true",
                         help="가중치 없이 학습 안 된 U-Net 으로 흐름만 확인 (결과 이미지는 의미 없음)")
-    parser.add_argument("--yolo", type=str, default="best.pt", help="YOLO 가중치 (기본 ai/best.pt)")
+    parser.add_argument("--yolo", type=str, default="yolo_best.pt", help="YOLO 가중치 (기본 ai/yolo_best.pt)")
     parser.add_argument("--input", type=str, default="dataset/total/test",
                         help="이미지 폴더(하위 폴더 포함) 또는 이미지 파일 1장")
     parser.add_argument("--data_yaml", type=str, default=None,

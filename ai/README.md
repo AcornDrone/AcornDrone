@@ -21,7 +21,7 @@ AcornDrone/
     |-- models/
     |-- utils/
     |-- create_dataset.py
-    +-- best.pt
+    +-- yolo_best.pt
 ~~~
 
 ~~~sh

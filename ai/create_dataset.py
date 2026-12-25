@@ -178,7 +178,7 @@ def main():
     orig_dir = base_dir / "dataset" / "KIIT-MiTA"
     save_dir = base_dir / "dataset" / "restored"
 
-    checkpoint_path = base_dir / "checkpoints" / "model_best.pth"
+    checkpoint_path = base_dir / "unet_best.pth"
 
     # 기존 결과 덮어쓰기 방지
     save_dir.mkdir(parents=True, exist_ok=False)

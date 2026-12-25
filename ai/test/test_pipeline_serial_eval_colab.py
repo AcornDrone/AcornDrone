@@ -6,8 +6,8 @@
     --result_dir   : MyDrive/TeamDetection 기준 (기본 results)
 
 실행 (/content/AcornDrone 에서)
-    python -m ai.test.test_pipeline_serial_eval_colab --unet [U-Net run]/unet_best.pth --yolo yolo_original/weights/best.pt
-    python -m ai.test.test_pipeline_serial_eval_colab --no_restore --yolo yolo_weather/weights/best.pt
+    python -m ai.test.test_pipeline_serial_eval_colab --unet [U-Net run]/unet_best.pth --yolo yolo_original/weights/yolo_best.pt
+    python -m ai.test.test_pipeline_serial_eval_colab --no_restore --yolo yolo_weather/weights/yolo_best.pt
 """
 import sys
 from pathlib import Path

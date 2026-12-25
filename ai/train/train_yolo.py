@@ -62,6 +62,13 @@ def main(parse=parse_args):
         logger.info(f"Epoch [{trainer.epoch + 1}/{trainer.epochs}] {text}")
 
     model.add_callback("on_model_save", log_epoch)
+
+    # Ultralytics 기본 이름(last.pt, best.pt)을 학습 시작 직전에 바꾼다.
+    def rename_weights(trainer):
+        trainer.last = trainer.wdir / "yolo_check.pt"
+        trainer.best = trainer.wdir / "yolo_best.pt"
+
+    model.add_callback("on_pretrain_routine_start", rename_weights)
     # 5. Train
     metrics = train(model, args, data_yaml, checkpoint_dir, run, device)
     logger.info(f"Training results: {model.trainer.save_dir}")
