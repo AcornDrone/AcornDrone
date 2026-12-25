@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, PastDate
 from typing import Literal
 from datetime import date
 # from core.enums import AccountStatus
@@ -56,13 +56,13 @@ class LogoutResponse(BaseModel):
 # 회원가입
 
 class RegistRequest(BaseModel):
-    member_no: str = Field(min_length=1, max_length=11, pattern=r"\S", description="군번")
+    member_no: str = Field(min_length=1, max_length=11, pattern=r"^[A-Za-z0-9-]+$", description="군번")
     password: SecretStr = Field(min_length=1, max_length=100, description="비밀번호")
-    name: str = Field(min_length=1, max_length=20, description="이름")
-    unit_name: str = Field(min_length=1, max_length=8, description="부대명")
-    rank: str = Field(min_length=1, max_length=10, description="계급")
+    name: str = Field(min_length=1, max_length=20, pattern=r"\S", description="이름")
+    unit_name: str = Field(min_length=1, max_length=8, pattern=r"\S", description="부대명")
+    rank: str = Field(min_length=1, max_length=10, pattern=r"\S", description="계급")
     gender: Literal["M","F"]= Field(description="성별")
-    birth_dt: date = Field(description="생년월일")
+    birth_dt: PastDate = Field(description="생년월일")
     
     
 # 회원가입 성공(승인대기)
@@ -79,8 +79,7 @@ class RegistResponse(BaseModel):
 
 # 로그인, 로그아웃, 회원가입 실패에 대한
 class AuthErrorResponse(BaseModel):
-    success: Literal[False] = False
-    message: str
+    detail: str
 
 
 if __name__ == "__main__":
