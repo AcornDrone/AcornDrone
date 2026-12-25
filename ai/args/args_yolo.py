@@ -23,7 +23,7 @@ def main_args(mode="train"):
         weights = parser.add_mutually_exclusive_group()
         #-p yolo26n -p yolo26s
         weights.add_argument("-p", "--pretrained", help="초기 가중치 경로 (기본 yolo26n.pt)") 
-        weights.add_argument("--resume", type=Path, help="학습 재개용 last.pt")
+        weights.add_argument("--resume", type=Path, help="학습 재개용 yolo_check.pt")
         parser.add_argument("--seed", type=int, default=42)
         parser.add_argument("--epochs", type=int, default=1)
         parser.add_argument("--lr", type=float, default=None, help="지정 시 AdamW 초기 학습률")

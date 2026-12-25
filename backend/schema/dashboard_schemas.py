@@ -14,8 +14,7 @@ class DashboardResponse(BaseModel):
     area: AreaSummary | None
     capture_time: datetime | None = Field( description="Capture time")
 
-    
-    
+
 class GraphSeries(BaseModel):
     label: str = Field(description="레이블 이름")
     counts: list[Annotated[int, Field(ge=0)]] = Field(description="시간 순서에 따른 개수")
@@ -23,16 +22,15 @@ class GraphSeries(BaseModel):
 # 시간별 탐지 상세 그래프
 class GraphResponse(BaseModel):
     drone_id: str = Field(max_length=32, description="메인 드론 ID")
-    times: list[datetime] = Field(description="X축 집계 시간")
+    times: list[int] = Field(description="X축 경과 시간(초)")
     series: list[GraphSeries] = Field(min_length=7,max_length=7,description="레이블별 그래프 데이터")
-    
     
     
 # 드론 사용 여부 그래프
 class UsageResponse(BaseModel):
     active: int = Field(ge=0, description="Number of active drones")
     idle: int = Field(ge=0, description="Number of idle drones")
-
+    total: int = Field(ge=0, description="Total number of drones")
 
 class DashboardErrorResponse(BaseModel):
     detail: str=Field(description="요청 실패 사유")

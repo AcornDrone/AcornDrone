@@ -59,3 +59,30 @@ WHERE (table_name IN ('DRONE','AREA','MEMBER_DRONE') AND column_name='DRONE_ID')
 
 -- API-10,11 대상 기체 저장용. DB 담당자 검토 전 실행 금지. 기존 보고서는 NULL 허용.
 -- ALTER TABLE board ADD (drone_id CHAR(16) REFERENCES drone(drone_id));
+
+
+SELECT d.drone_id, d.drone_name, d.status,
+      a.area_id, c.area_name
+FROM drone d
+LEFT JOIN area a
+   ON a.drone_id = d.drone_id AND a.del_yn = 'N'
+LEFT JOIN area_code c
+   ON c.area_id = a.area_id
+WHERE d.del_yn = 'N'
+ORDER BY d.drone_name;
+
+SELECT *
+              FROM (
+                    SELECT ROW_NUMBER() OVER (
+                               ORDER BY i.cap_dt DESC, i.orig_id DESC
+                           ) AS seq,
+                           i.orig_id,
+                           i.orig_path  AS original_url,
+                           i.clean_path AS restored_url,
+                           i.det_path   AS detected_url,
+                           COUNT(*) OVER () AS img_count
+                      FROM image i
+                     WHERE i.area_id = :area_id
+                   )
+             WHERE seq <= 2
+             ORDER BY seq;
