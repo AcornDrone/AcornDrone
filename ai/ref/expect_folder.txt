@@ -1,0 +1,144 @@
+## Total
+
+ai/
+├─ args/                    실행 옵션
+│  ├─ args_unet.py          [수정] 안 쓰는 sub_args 빼기
+│  ├─ args_yolo.py          [그대로]
+│  └─ args_pipeline.py      [새로] 통합 옵션
+├─ models/                  모델 구조만
+│  ├─ unet.py               [수정] 예전 모델 5개 빼기
+│  ├─ yolo.py               [이동] 직접 만든 YOLO
+│  └─ pipeline.py           [새로] U-Net → YOLO 연결
+├─ train/
+│  ├─ train_unet.py         [합침] + colab
+│  ├─ train_yolo.py         [합침] + colab (ultralytics)
+│  └─ train_pipeline.py     [새로] 함께 학습, 나중에
+├─ test/
+│  ├─ test_unet.py          [합침] + colab
+│  ├─ test_yolo.py          [합침] + colab (ultralytics)
+│  ├─ test_pipeline.py      [합침] serial + eval + colab
+│  └─ test_dummy.py         [이동]
+├─ utils/                   함께 쓰는 도구
+│  ├─ dataset.py            [수정]
+│  ├─ checkpoint.py         [수정] U-Net 불러오기를 한곳에
+│  ├─ convert_yolo.py       [새로] yolo_best.pt → .pth
+│  ├─ image.py              [합침] 읽기, 저장, 크기 맞추기
+│  ├─ metrics.py            [그대로] PSNR, SSIM
+│  ├─ weather_report.py     [그대로] 날씨별 점수
+│  ├─ classic_restore.py    [수정] classic_metric.py의 새 이름
+│  ├─ visualize.py          [새로] 비교 그림, TensorBoard
+│  ├─ logger.py             [그대로]
+│  ├─ paths.py              [새로] 로컬, Colab 경로
+│  ├─ create_dataset.py     [이동]
+│  ├─ make_dummy_dataset.py [이동]
+│  └─ get_mean_std.py       [수정] 지금은 오류
+├─ predict.py               [새로] 이미지 1장 → 결과 (backend용)
+├─ dataset/  dummy/         데이터 (Git 제외)
+├─ results/                 실험 결과 (Git 제외)
+└─ ref/                     참고용, 실행 안 함
+
+
+## Result
+
+unet/base16_lr5e-4_1226/
+├─ args.yaml                    [예정] 실행 설정
+├─ train/
+│  ├─ train.log                 [있음]
+│  ├─ results.csv               [예정] epoch별 loss, PSNR, SSIM, 정확도
+│  ├─ events.out.tfevents.…     [예정] TensorBoard
+│  ├─ weights/
+│  │  ├─ unet_check.pth         [있음] 이어서 학습할 때
+│  │  └─ unet_best.pth          [있음] 가장 좋은 epoch
+│  ├─ best_epoch/               가장 좋은 epoch의 검증 결과
+│  │  ├─ metrics.json           [있음]
+│  │  ├─ by_weather.csv         [있음] 날씨별 점수
+│  │  └─ confusion_matrix.csv, .png  [있음]
+│  └─ samples/epoch_001.jpg …   [예정] 입력|복원|정답
+├─ test/
+│  ├─ test.log                  [예정]
+│  ├─ metrics.json              [있음] 복원 전 PSNR은 추가 예정
+│  ├─ by_weather.csv            [있음]
+│  ├─ confusion_matrix.csv, .png  [있음]
+│  └─ per_image.csv             [예정] 이미지별 점수
+├─ research/
+│  ├─ metrics.json              ★ test
+│  ├─ by_weather.csv            ★ test
+│  ├─ confusion_matrix.png      ★ test
+│  ├─ curves.png                [예정] 학습 곡선
+│  ├─ psnr_before_after.png     [예정] 날씨별 복원 전/후
+│  ├─ compare/fog_01.jpg …      [예정] 입력|고전 기법|복원|정답
+│  └─ failures/                 [예정] 점수가 가장 낮은 이미지
+└─ service/
+   ├─ result.json               [예정] 날씨, 이미지 경로
+   ├─ orig/test_1.jpg …         ★ 원본 이미지
+   ├─ clean/test_1.jpg …        [예정] 복원 이미지
+   └─ weights/unet_best.pth     ★ train
+
+yolo/s_kiit_1226/
+├─ args.yaml                    ★ train
+├─ train/
+│  ├─ train.log                 [있음]
+│  ├─ args.yaml                 [자동]
+│  ├─ results.csv, results.svg  [자동] epoch별 점수, 그래프
+│  ├─ events.out.tfevents.…     [자동] TensorBoard를 켰을 때만
+│  ├─ BoxPR_curve.svg           [자동] mAP의 근거 그래프
+│  ├─ BoxF1, BoxP, BoxR_curve.svg       [자동]
+│  ├─ confusion_matrix.svg              [자동]
+│  ├─ confusion_matrix_normalized.svg   [자동]
+│  ├─ labels.jpg                [자동] 클래스 분포
+│  ├─ train_batch0.jpg …        [자동] 학습 이미지
+│  ├─ val_batch0_labels.jpg …   [자동] 정답
+│  ├─ val_batch0_pred.jpg …     [자동] 예측
+│  └─ weights/yolo_check.pt, yolo_best.pt   [있음]
+├─ test/
+│  ├─ test.log                  [예정]
+│  ├─ metrics.json              [있음] mAP, precision, recall
+│  ├─ by_class.csv              [예정] 클래스별 mAP
+│  ├─ per_image.csv             [예정] 탐지 수, 놓친 수
+│  ├─ BoxPR_curve.svg 외 3개    [자동]
+│  ├─ confusion_matrix.svg 외 1개  [자동]
+│  └─ val_batch0_labels, _pred.jpg …  [자동]
+├─ research/
+│  ├─ metrics.json, by_class.csv        ★ test
+│  ├─ BoxPR_curve.svg                   ★ test
+│  ├─ confusion_matrix_normalized.svg   ★ test
+│  ├─ results.svg               ★ train
+│  ├─ compare/                  [예정] 정답 박스|예측 박스
+│  └─ failures/                 [예정] 놓치거나 잘못 찾은 이미지
+└─ service/
+   ├─ result.json               [예정] 클래스, bbox, confidence
+   ├─ orig/test_1.jpg …         ★ 원본 이미지
+   ├─ detect/test_1.jpg …       [예정] 박스를 그린 이미지
+   └─ weights/
+      ├─ yolo_best.pt           ★ train
+      └─ yolo_best.pth          [예정] 직접 만든 YOLO용 변환본
+
+pipeline/base16+s_kiit_1226/
+├─ args.yaml                    [예정] 어떤 U-Net과 YOLO를 썼는지
+├─ train/                       함께 학습할 때만 생김
+│  ├─ train.log, results.csv    [예정]
+│  ├─ events.out.tfevents.…     [예정]
+│  └─ weights/pipeline_check.pth, pipeline_best.pth  [예정]
+├─ test/
+│  ├─ test.log                  [예정]
+│  ├─ metrics.json              [있음] PSNR, SSIM, 날씨는 추가 예정
+│  ├─ by_weather.csv            [있음] 지금 이름은 summary.csv
+│  ├─ by_class.csv              [예정]
+│  ├─ per_image.csv             [예정] 이미지별 점수, 처리 시간
+│  ├─ weather_confusion_matrix.png  [예정] 날씨 분류
+│  ├─ confusion_matrix.svg      [자동] 객체 탐지
+│  └─ BoxPR_curve.svg 외 3개    [자동]
+├─ research/
+│  ├─ metrics.json, by_weather.csv, by_class.csv  ★ test
+│  ├─ weather_confusion_matrix.png  ★ test
+│  ├─ confusion_matrix.svg, BoxPR_curve.svg       ★ test
+│  ├─ map_before_after.png      [예정] 복원 없이/복원 후 mAP
+│  ├─ compare/                  [예정] 원본|복원|탐지
+│  └─ failures/                 [예정]
+└─ service/                     ← front와 DB는 이 폴더만 사용
+   ├─ result.json               [예정] 날씨, 클래스, bbox, confidence
+   ├─ orig/test_1.jpg …         ★ 원본 이미지
+   ├─ clean/test_1.jpg …        [예정]
+   ├─ detect/test_1.jpg …       [예정]
+   └─ weights/unet_best.pth, yolo_best.pth  ★
+

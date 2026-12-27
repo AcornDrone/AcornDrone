@@ -5,6 +5,8 @@
 /checkpoints/
 /results/
 /runs/
+/ref/checkpoints/
+/ref/results/
 /models/detect_input/
 /models/detect_output/
 
@@ -13,3 +15,6 @@
 *.pth
 *.onnx
 *.safetensors
+
+# YOLO label cache
+*.cache
