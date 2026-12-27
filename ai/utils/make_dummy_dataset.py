@@ -181,7 +181,7 @@ def main():
     #-----------------------------
     # 1. Directory
     #-----------------------------
-    orig, total = args.output / "KIIT-MiTA", args.output / "total"
+    orig, total = args.output / "orig", args.output / "total"
     if orig.exists() or total.exists():
         # 이 스크립트가 만든 폴더(dummy_ 이미지)일 때만 삭제
         if not args.overwrite:

@@ -1,4 +1,6 @@
 import sys
+import shutil
+import yaml
 from pathlib import Path
 
 import torch
@@ -52,7 +54,18 @@ def manage_path(args):
     
     return data_dir, orig_dir, test_dir, restore_dir, checkpoint_dir
 
-
+def save_yolo_data(data_dir, restore_dir, names):
+    for weather in names:
+        shutil.copytree(data_dir / "test" / weather / "labels",
+                        restore_dir / "test" / weather / "labels",
+                        dirs_exist_ok=True)
+    with open(data_dir / "data.yaml", encoding='utf-8') as f:
+        config = yaml.safe_load(f)
+    config["train"] = list(config["test"])
+    config["val"] = list(config["test"])
+    
+    with open(restore_dir / "data.yaml", "w", encoding='utf-8') as f:
+        yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
 
 
 def main():
@@ -108,8 +121,21 @@ def main():
     #-----------------------------
     report = WeatherReport(names)
     test_loss, test_psnr, test_ssim, test_acc = validate(test_loader, model, criterion_rec, criterion_cls, device, logger, checkpoint["alpha"], report=report, restore_dir=restore_dir)
+    save_yolo_data(data_dir, restore_dir, names)
     logger.info(f"Results: {test_dir}")
     
+    
+    # 복원 전 점수
+    before = {name: [] for name in names}
+    for images, clean_images, targets in test_loader:
+        name = names[targets.item()]
+        before[name].append((psnr(images, clean_images)[0], ssim(images, clean_images)[0]))
+
+    for name, values in before.items():
+        p, s = zip(*values)
+        logger.info(f"복원 전 {name} | PSNR {sum(p)/len(p):.2f} | SSIM {sum(s)/len(s):.4f}")
+        
+        
     #-----------------------------
     # 6. Save results
     #-----------------------------

@@ -99,6 +99,7 @@ def main(parse=parse_args):
         json.dump(report, f, ensure_ascii=False, indent=4)
     logger.info(f"mAP50 {report['map50']:.4f} | mAP50-95 {report['map50_95']:.4f}")
     save_by_weather(model, args, data_yaml, test_dir, device, logger)
+    save_detect(model, args, data_yaml, test_dir, device, logger)
     logger.info(f"Results: {test_dir}")
     return report
 
@@ -144,6 +145,27 @@ def save_by_weather(model, args, data_yaml, test_dir, device, logger):
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+
+def save_detect(model, args, data_yaml, test_dir, device, logger):
+    """예측한 박스를 그린 사진을 폴더(날씨)별로 저장한다."""
+    with open(data_yaml, encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    folders = config[args.split]
+    if isinstance(folders, str):        # KIIT-MiTA는 폴더가 1개라 글자로 적혀 있음
+        folders = [folders]
     
+    for folder in folders:
+        save_dir = test_dir / "detect" / Path(folder).parent.name
+        save_dir.mkdir(parents=True, exist_ok=True)
+        
+        # conf: mAP 계산은 0.001(args.conf), 사람이 보는 사진은 0.25
+        results = model.predict(
+            source=str(data_yaml.parent / folder), stream=True, verbose=False,
+            conf=0.25, iou=args.iou, imgsz=args.imgsz, device=device,
+        )
+        for result in results:
+            result.save(str(save_dir / f"{Path(result.path).stem}.jpg"))
+        logger.info(f"Detect images: {save_dir}")
+
 if __name__ == "__main__":
     main()

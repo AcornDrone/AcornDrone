@@ -358,7 +358,13 @@ def validate(val_loader, model, criterion_rec, criterion_cls, device, logger, al
             if restore_dir is not None:
                 for i, restored_image in enumerate(restored_images):
                     image_path = val_loader.dataset.samples[total + i][0]
-                    save_image(restored_image, restore_dir / f"{image_path.stem}.jpg")
+                    weather = image_path.parent.parent.name
+                    
+                    image_dir = restore_dir / "test" / weather / "images"
+                    image_dir.mkdir(parents=True, exist_ok=True)
+                    
+                    save_image(restored_image, image_dir / f"{image_path.stem}.png")
+            
             batch_size = images.size(0)
             
             psnr_values = psnr(restored_images, clean_images)

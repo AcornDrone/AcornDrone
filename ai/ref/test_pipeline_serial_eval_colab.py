@@ -15,7 +15,7 @@ from pathlib import Path
 if not __package__ or __package__ in ("train", "test"):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from ai.test.test_pipeline_serial_eval import check_args, main as eval_main
+from ai.ref.test_pipeline_serial_eval import check_args, main as eval_main
 
 MOUNT = Path("/content/drive")
 PROJECT = MOUNT / "MyDrive" / "TeamDetection"

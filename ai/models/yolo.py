@@ -383,8 +383,12 @@ def postprocess(outputs, conf=0.25, iou=0.7, max_det=300):
     """겹치는 박스를 제거하고 이미지마다 (N, 6) = x1, y1, x2, y2, score, class를 반환한다."""
     results = []
     for boxes, scores in zip(outputs["boxes"], outputs["scores"].sigmoid()):
-        index, label = (scores > conf).nonzero(as_tuple=True)
-        score = scores[index, label]
-        keep = batched_nms(boxes[index], score, label, iou)[:max_det]
-        results.append(torch.cat([boxes[index[keep]], score[keep, None], label[keep, None].float()], dim=1))
+        score, label = scores.max(dim=1)
+        
+        index = (score > conf).nonzero().squeeze(1)
+        keep = batched_nms(boxes[index], score[index], label[index], iou)[:max_det]
+        index = index[keep]
+        
+        results.append(torch.cat([boxes[index], score[index, None], label[index, None].float()], dim=1))
+        
     return results

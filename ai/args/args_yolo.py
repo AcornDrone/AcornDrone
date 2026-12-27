@@ -12,7 +12,7 @@ def main_args(mode="train"):
     parser.add_argument("--run_name", type=str, default=None, help="실험 이름")
 
     # Dataset dir
-    parser.add_argument("--data_dir", type=Path, default="dataset/total_x5/total",
+    parser.add_argument("--data_dir", type=Path, default=None,
                         help="data.yaml이 있는 폴더 또는 YAML 파일 경로 (기본 dataset/total_x5/total)")
 
     # Dummy data
@@ -21,8 +21,7 @@ def main_args(mode="train"):
 
     # Save_path
     parser.add_argument("--save_path", type=Path, default=Path("results/yolo"))
-    parser.add_argument("--result_dir", type=Path, default=Path("results"))
-
+    
     # System setting
     parser.add_argument("--device", default=None, help="cpu, 0 등 (기본 자동 선택)")
 
