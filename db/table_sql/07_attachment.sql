@@ -1,11 +1,11 @@
 -- =====================================================================
 -- 07. attachment (첨부파일)
--- 실행 계정: drone
+-- 실행 계정: detection
 -- 먼저 있어야 하는 부모 테이블: board
 -- =====================================================================
 
 CREATE TABLE attachment (
-    file_id    VARCHAR2(8)    NOT NULL,
+    file_id    VARCHAR2(10)   NOT NULL,
     board_id   NUMBER(10)     NOT NULL,
     file_path  VARCHAR2(300)  NOT NULL,
     file_type  VARCHAR2(10)   NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE attachment (
     CONSTRAINT ck_attachment_type CHECK (file_type IN ('image', 'video'))
 );
 COMMENT ON TABLE  attachment           IS '첨부파일';
-COMMENT ON COLUMN attachment.file_id   IS '파일 번호 (file0001, file0002 ...)';
+COMMENT ON COLUMN attachment.file_id   IS '파일 번호 (file000001, file000002 ...)';
 COMMENT ON COLUMN attachment.board_id  IS '게시글 번호 FK';
 COMMENT ON COLUMN attachment.file_path IS '파일 경로';
 COMMENT ON COLUMN attachment.file_type IS '파일 구분 image/video';
