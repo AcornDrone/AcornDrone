@@ -1,0 +1,21 @@
+{
+  "drone_id": "DRONE-01",
+  "drone_name": "드론 01",
+  "status": 1,
+  "area": {
+    "area_id": 1,
+    "area_name": "교육장 A",
+    "img_count": 1,
+    "itmes": [
+      {
+        "seq": 1,
+        "orig_id": "IMG-01",
+        "original_url": "/demo/images/IMG-01-original.jpg",
+        "restored_url": "/demo/images/IMG-01-restored.jpg",
+        "detected_url": null
+      }
+    ],
+    "next_after": null
+  },
+  "capture_time": "2026-12-22T09:00:00+09:00"
+}
