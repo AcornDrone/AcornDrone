@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - CCTV</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/cctv.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <script src="js/sidebar.js" defer></script>
+  <script src="js/cctv.js" defer></script>
+</head>
+<body>
+  <div class="cctv-shell d-flex flex-column flex-md-row">
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="cctv"></aside>
+
+    <div class="cctv-main flex-grow-1 d-flex flex-column">
+      <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+        <strong>CCTV</strong>
+        <span class="badge text-bg-primary bg-opacity-25 text-info border border-info-subtle">사용자</span>
+      </header>
+
+      <main class="cctv-content p-3 p-md-4 flex-grow-1">
+        <section aria-labelledby="cctv-title">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+              <h1 id="cctv-title" class="h4 fw-bold mb-1">CCTV 모니터링</h1>
+              <p class="text-secondary small mb-0">드론별 상태를 확인하고 영상을 선택해 단일 화면으로 전환합니다.</p>
+            </div>
+            <p id="cctv-summary" class="small text-secondary mb-0" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="cctv-demo-notice small mb-3" role="note">
+            샘플 데이터 · 실제 CCTV 스트림/API는 아직 연결되지 않았습니다.
+          </div>
+
+          <section id="camera-grid-panel" aria-label="카메라 목록">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <label class="d-flex align-items-center gap-2 small" for="drone-filter">
+                드론 선택
+                <select id="drone-filter" class="form-select form-select-sm cctv-filter">
+                  <option value="all">전체 드론</option>
+                </select>
+              </label>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span id="camera-count" class="small text-secondary"></span>
+                <button id="open-grid-fullscreen" type="button" class="btn btn-primary btn-sm">4분할 전체화면</button>
+                <button id="open-compare-fullscreen" type="button" class="btn btn-outline-secondary btn-sm">원본·클린 비교</button>
+              </div>
+            </div>
+            <div id="camera-grid" class="camera-grid"></div>
+            <p id="empty-state" class="text-secondary text-center py-5" hidden>선택한 드론에 등록된 카메라가 없습니다.</p>
+            <nav class="camera-pager" aria-label="드론 페이지">
+              <button id="page-previous" type="button" class="btn btn-outline-secondary btn-sm">이전</button>
+              <span id="page-indicator" class="small text-secondary" aria-live="polite"></span>
+              <button id="page-next" type="button" class="btn btn-outline-secondary btn-sm">다음</button>
+            </nav>
+          </section>
+
+          <section id="single-camera-panel" aria-labelledby="single-camera-title" hidden>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <h2 id="single-camera-title" class="h5 fw-bold mb-0">단일 카메라 보기</h2>
+                <label for="single-camera-select" class="visually-hidden">카메라 선택</label>
+                <select id="single-camera-select" class="form-select form-select-sm cctv-filter"></select>
+              </div>
+              <button id="back-to-grid" type="button" class="btn btn-outline-secondary btn-sm">그리드로 돌아가기</button>
+            </div>
+            <div id="single-camera-content"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div
+    id="fullscreen-cctv"
+    class="fullscreen-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="fullscreen-title"
+    tabindex="-1"
+    hidden
+  >
+    <header class="fullscreen-toolbar">
+      <div class="fullscreen-heading">
+        <span class="fullscreen-eyebrow">CCTV · 샘플 모니터링</span>
+        <h2 id="fullscreen-title" class="h4 fw-bold mb-1">4분할 전체화면</h2>
+        <p id="fullscreen-status" class="small text-secondary mb-0" role="status" aria-live="polite"></p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <nav id="fullscreen-grid-pager" class="fullscreen-grid-pager" aria-label="전체화면 드론 페이지">
+          <button id="fullscreen-page-previous" type="button" class="btn btn-outline-secondary btn-sm">이전</button>
+          <span id="fullscreen-page-indicator" class="small text-secondary" aria-live="polite"></span>
+          <button id="fullscreen-page-next" type="button" class="btn btn-outline-secondary btn-sm">다음</button>
+        </nav>
+        <div id="compare-drone-control" class="compare-drone-control" hidden>
+          <label for="compare-drone-select" class="small text-secondary">비교 드론</label>
+          <select id="compare-drone-select" class="form-select form-select-sm cctv-filter"></select>
+          <span id="compare-drone-location" class="small text-secondary"></span>
+        </div>
+        <button id="close-fullscreen" type="button" class="btn btn-outline-light btn-sm">전체 화면 닫기</button>
+      </div>
+    </header>
+    <div id="fullscreen-camera-grid" class="fullscreen-camera-grid"></div>
+    <div id="fullscreen-compare-grid" class="fullscreen-compare-grid" hidden></div>
+  </div>
+</body>
+</html>
