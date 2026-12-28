@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
 from . import one, query
-from .cctv_dao import CCTVDAO, drone_summary
+from .cctv_dao import CCTVDAO2, drone_summary
 
 KST = timezone(timedelta(hours=9))
 
@@ -54,7 +54,7 @@ class DashboardDAO:
     def get_dashboard(conn, drone_id: str) -> dict | None:
         """API-04. 최신 두 이미지, 다음 순번, 촬영 시각을 포함한 메인 화면."""
         _check_id(drone_id)
-        screen = CCTVDAO().get_drone(conn, drone_id)
+        screen = CCTVDAO2().get_drone(conn, drone_id)
         if screen is None:
             return None
         row = drone_summary(screen)

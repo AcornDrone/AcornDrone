@@ -3,9 +3,12 @@ import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parent
 MOCK_DASHBOARD = ROOT / 'dashboard-main.mock.json'
+BACKEND_API = os.environ.get('BACKEND_API_URL', 'http://127.0.0.1:8000')
 
 
 class DashboardHandler(SimpleHTTPRequestHandler):
@@ -18,6 +21,68 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         if request_path == '/':
             self.path = '/login.html'
             return super().do_GET()
+
+        if request_path.startswith('/api/cctv'):
+            request = Request(
+                f'{BACKEND_API}{request_path}',
+                method='GET',
+                headers={
+                    'Authorization': self.headers.get('Authorization', ''),
+                    'Accept': 'application/json',
+                },
+            )
+            try:
+                with urlopen(request, timeout=10) as response:
+                    response_body = response.read()
+                    status = response.status
+                    content_type = response.headers.get('Content-Type', 'application/json')
+            except HTTPError as error:
+                response_body = error.read()
+                status = error.code
+                content_type = error.headers.get('Content-Type', 'application/json')
+            except URLError:
+                response_body = b'{"detail":"FastAPI CCTV server is unavailable."}'
+                status = 503
+                content_type = 'application/json'
+
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(response_body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(response_body)
+            return
+
+        if request_path.startswith('/api/dashboard/'):
+            request = Request(
+                f'{BACKEND_API}{request_path}',
+                method='GET',
+                headers={
+                    'Authorization': self.headers.get('Authorization', ''),
+                    'Accept': 'application/json',
+                },
+            )
+            try:
+                with urlopen(request, timeout=10) as response:
+                    response_body = response.read()
+                    status = response.status
+                    content_type = response.headers.get('Content-Type', 'application/json')
+            except HTTPError as error:
+                response_body = error.read()
+                status = error.code
+                content_type = error.headers.get('Content-Type', 'application/json')
+            except URLError:
+                response_body = b'{"detail":"FastAPI dashboard server is unavailable."}'
+                status = 503
+                content_type = 'application/json'
+
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(response_body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(response_body)
+            return
 
         if request_path != '/api/dashboard/main':
             return super().do_GET()
@@ -34,6 +99,47 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        """Proxy authentication requests to the FastAPI backend."""
+        request_path = urlsplit(self.path).path
+        if not request_path.startswith('/api/auth/'):
+            self.send_error(404)
+            return
+
+        content_length = int(self.headers.get('Content-Length', '0'))
+        body = self.rfile.read(content_length)
+        request = Request(
+            f'{BACKEND_API}{request_path}',
+            data=body,
+            method='POST',
+            headers={
+                'Content-Type': self.headers.get('Content-Type', 'application/json'),
+                'Accept': 'application/json',
+                'Authorization': self.headers.get('Authorization', ''),
+            },
+        )
+
+        try:
+            with urlopen(request, timeout=10) as response:
+                response_body = response.read()
+                status = response.status
+                content_type = response.headers.get('Content-Type', 'application/json')
+        except HTTPError as error:
+            response_body = error.read()
+            status = error.code
+            content_type = error.headers.get('Content-Type', 'application/json')
+        except URLError:
+            response_body = '{"success":false,"message":"백엔드 서버에 연결할 수 없습니다."}'.encode('utf-8')
+            status = 503
+            content_type = 'application/json'
+
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(response_body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(response_body)
 
 
 if __name__ == '__main__':

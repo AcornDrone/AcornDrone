@@ -2,7 +2,8 @@ const loginTab = document.getElementById("auth-tab-login");
 const signupTab = document.getElementById("auth-tab-signup");
 const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
-const previewLoginButton = document.getElementById("preview-login-btn");
+const previewUserLoginButton = document.getElementById("preview-user-login-btn");
+const previewAdminLoginButton = document.getElementById("preview-admin-login-btn");
 const birthInput = document.getElementById("signup-birthdate");
 const statusMessage = document.getElementById("auth-status");
 
@@ -29,9 +30,18 @@ loginTab.addEventListener("click", () => showAuthView(true));
 // 회원가입 탭 클릭 시 회원가입 폼 표시
 signupTab.addEventListener("click", () => showAuthView(false));
 
-previewLoginButton.addEventListener("click", () => {
-  window.location.href = "dashboard.html";
-});
+function startPreviewLogin(role) {
+  try {
+    acornAuth.startDemoSession(role);
+    window.location.replace(acornAuth.getHomePage(role));
+  } catch (error) {
+    showStatus(`시연 로그인을 시작하지 못했습니다: ${error.message}`, "error");
+    console.error("시연 로그인에 실패했습니다.", error);
+  }
+}
+
+previewUserLoginButton.addEventListener("click", () => startPreviewLogin("user"));
+previewAdminLoginButton.addEventListener("click", () => startPreviewLogin("admin"));
 
 // 생년월일 입력을 YYYY.MM.DD 형식으로 변환
 birthInput.addEventListener("input", () => {
@@ -84,6 +94,8 @@ async function submitAuth(event) {
   submitButton.disabled = true;
   loginTab.disabled = true;
   signupTab.disabled = true;
+  previewUserLoginButton.disabled = true;
+  previewAdminLoginButton.disabled = true;
   showStatus("처리 중입니다.");
 
   try {
@@ -98,11 +110,16 @@ async function submitAuth(event) {
         throw new Error("서버에서 로그인 토큰을 받지 못했습니다.");
       }
       form.elements.namedItem("password").value = "";
+      let role = "user";
       try {
-        sessionStorage.setItem("access_token", result.access_token);
+        const serverRole = result.role || result.user?.role || result.member?.role;
+        role = acornAuth.normalizeRole(serverRole);
+        acornAuth.startApiSession(result.access_token, role);
       } catch {
         throw new Error("브라우저에서 로그인 상태를 저장할 수 없습니다.");
       }
+      window.location.replace(acornAuth.getHomePage(role));
+      return;
     } else {
       signupForm.reset();
       showAuthView(true);
@@ -118,6 +135,8 @@ async function submitAuth(event) {
     submitButton.disabled = false;
     loginTab.disabled = false;
     signupTab.disabled = false;
+    previewUserLoginButton.disabled = false;
+    previewAdminLoginButton.disabled = false;
   }
 }
 

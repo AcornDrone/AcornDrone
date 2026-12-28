@@ -134,7 +134,7 @@ class CCTVDAO2:
 
 
 
-from schema.cctv_schemas import CCTVImage
+from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
 
 def get_area_images(conn, area_id: int, after: int = 0, limit: int = 10) -> list[CCTVImage]:
     rows = CCTVDAO().get_images(conn, area_id, after, limit)
@@ -196,7 +196,7 @@ def _area_model(area: dict | None) -> AreaSummary | None:
 def _screens_for_response(conn, limit):
     if type(limit) is not int or limit < 1:
         raise ValueError("limit은 양의 정수여야 합니다.")
-    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
+    return CCTVDAO2().get_drones(conn)[: min(limit, 4)]
 
 class CCTVDAO:
     

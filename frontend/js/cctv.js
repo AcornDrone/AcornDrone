@@ -1,25 +1,20 @@
-const MAX_DRONES = 12;
 const DRONES_PER_PAGE = 4;
-const locations = ["교육장 A", "교육장 B", "실내 점검장"];
+const CAMERA_ASSIGNMENTS_STORAGE_KEY = "acorn-cctv-camera-drone-assignments";
 const scenes = ["scene-field", "scene-yard", "scene-indoor"];
-const cameras = Array.from({ length: MAX_DRONES }, (_, index) => {
-  const droneNumber = index + 1;
-  return {
-    id: `CAM-${String(droneNumber).padStart(2, "0")}`,
-    name: "전방 카메라",
-    droneId: `DRONE-${String(droneNumber).padStart(2, "0")}`,
-    location: locations[index % locations.length],
-    status: index === 3 || index === 8 ? "offline" : "online",
-    scene: scenes[index % scenes.length],
-  };
-});
+let availableDrones = [];
+let cameras = [];
+let droneDataError = null;
+try {
+  availableDrones = getDroneRegistry();
+  cameras = createCameraSlots(availableDrones);
+} catch (error) {
+  droneDataError = error;
+}
 
 const gridPanel = document.getElementById("camera-grid-panel");
 const cameraGrid = document.getElementById("camera-grid");
 const emptyState = document.getElementById("empty-state");
-const cameraCount = document.getElementById("camera-count");
 const summary = document.getElementById("cctv-summary");
-const droneFilter = document.getElementById("drone-filter");
 const singlePanel = document.getElementById("single-camera-panel");
 const singleCameraSelect = document.getElementById("single-camera-select");
 const singleCameraContent = document.getElementById("single-camera-content");
@@ -47,6 +42,94 @@ function getStatusLabel(camera) {
   if (camera.status === "online") return "통신 중";
   if (camera.status === "offline") return "오프라인";
   return "미할당";
+}
+
+function getSavedCameraAssignments() {
+  const serialized = localStorage.getItem(CAMERA_ASSIGNMENTS_STORAGE_KEY);
+  if (serialized === null) return {};
+
+  let assignments;
+  try {
+    assignments = JSON.parse(serialized);
+  } catch {
+    throw new Error("저장된 카메라 드론 연결 정보 형식이 올바르지 않습니다.");
+  }
+  if (!assignments || typeof assignments !== "object" || Array.isArray(assignments)) {
+    throw new Error("저장된 카메라 드론 연결 정보 형식이 올바르지 않습니다.");
+  }
+  if (!Object.values(assignments).every((droneId) => typeof droneId === "string")) {
+    throw new Error("저장된 카메라 드론 연결 정보에 올바르지 않은 값이 있습니다.");
+  }
+  return assignments;
+}
+
+function createCameraSlots(drones) {
+  const assignments = getSavedCameraAssignments();
+  return drones.map((drone, index) => {
+    const savedDroneId = assignments[`CAM-${String(index + 1).padStart(2, "0")}`];
+    const assignedDrone = drones.find((item) => item.id === savedDroneId) || drone;
+    return {
+      id: `CAM-${String(index + 1).padStart(2, "0")}`,
+      name: "전방 카메라",
+      droneId: assignedDrone.id,
+      location: getDroneLocation(assignedDrone.id, assignedDrone.defaultLocation),
+      status: assignedDrone.status,
+      scene: scenes[index % scenes.length],
+    };
+  });
+}
+
+function saveCameraAssignments() {
+  const assignments = {};
+  for (const camera of cameras) {
+    if (camera.droneId) assignments[camera.id] = camera.droneId;
+  }
+  localStorage.setItem(CAMERA_ASSIGNMENTS_STORAGE_KEY, JSON.stringify(assignments));
+}
+
+function assignCameraDrone(cameraId, droneId) {
+  const camera = cameras.find((item) => item.id === cameraId);
+  const drone = availableDrones.find((item) => item.id === droneId);
+  if (!camera || !drone) {
+    throw new TypeError("카메라와 등록된 드론을 확인해 주세요.");
+  }
+
+  camera.droneId = drone.id;
+  camera.location = getDroneLocation(drone.id, drone.defaultLocation);
+  camera.status = drone.status;
+  saveCameraAssignments();
+  saveSelectedMainDroneId(drone.id, availableDrones);
+  currentPage = Math.min(currentPage, Math.max(1, Math.ceil(cameras.length / DRONES_PER_PAGE)));
+  renderGrid();
+  if (!singlePanel.hidden) renderSingleCamera();
+}
+
+function createDroneAssignmentSelect(camera) {
+  const label = document.createElement("label");
+  label.className = "camera-drone-assignment";
+  const labelText = document.createElement("span");
+  labelText.textContent = "연결 드론";
+
+  const select = document.createElement("select");
+  select.className = "form-select form-select-sm cctv-camera-drone-select";
+  select.setAttribute("aria-label", `${camera.id} 연결 드론 선택`);
+  for (const drone of availableDrones) {
+    const option = document.createElement("option");
+    option.value = drone.id;
+    option.textContent = `${drone.name || drone.id} · ${drone.id}`;
+    select.append(option);
+  }
+  select.value = camera.droneId || "";
+  select.addEventListener("change", () => {
+    try {
+      assignCameraDrone(camera.id, select.value);
+    } catch (error) {
+      summary.textContent = error.message;
+      console.error("카메라 드론 연결을 변경하지 못했습니다.", error);
+    }
+  });
+  label.append(labelText, select);
+  return label;
 }
 
 function createPreview(camera) {
@@ -89,13 +172,19 @@ function createCameraCard(camera, enableSingleView = true) {
   const title = document.createElement("h2");
   title.className = "h6 fw-semibold mb-0";
   title.textContent = camera.name;
-  const drone = document.createElement("p");
-  drone.className = "camera-card-drone";
-  drone.textContent = camera.droneId || "드론 미할당";
   const location = document.createElement("span");
   location.className = "camera-location";
   location.textContent = camera.location;
-  titleGroup.append(title, drone, location);
+  titleGroup.append(title);
+  if (enableSingleView) {
+    titleGroup.append(createDroneAssignmentSelect(camera));
+  } else {
+    const drone = document.createElement("p");
+    drone.className = "camera-card-drone";
+    drone.textContent = camera.droneId || "드론 미할당";
+    titleGroup.append(drone);
+  }
+  titleGroup.append(location);
 
   const status = document.createElement("span");
   status.className = camera.status === "online"
@@ -119,18 +208,45 @@ function createCameraCard(camera, enableSingleView = true) {
   return card;
 }
 
+function updateCameraGridLayout(container, cameraCount) {
+  const availableWidth = container?.getBoundingClientRect().width || window.innerWidth;
+  let columns = 2;
+
+  if (cameraCount <= 1 || availableWidth < 620) {
+    columns = 1;
+  } else if (cameraCount === 2) {
+    columns = 2;
+  } else if (availableWidth >= 1180) {
+    columns = 2;
+  }
+
+  container?.style.setProperty("--camera-columns", String(columns));
+  container?.parentElement?.style.setProperty("--camera-columns", String(columns));
+}
+
+function updateFullscreenGridLayout(cameraCount) {
+  const availableWidth = fullscreenOverlay.getBoundingClientRect().width || window.innerWidth;
+  let columns = cameraCount <= 1 ? 1 : 2;
+  let rows = cameraCount <= 1 ? 1 : cameraCount <= 2 ? 1 : 2;
+
+  if (availableWidth < 700) {
+    columns = 1;
+    rows = cameraCount;
+  }
+
+  fullscreenCameraGrid.style.setProperty("--fullscreen-columns", String(columns));
+  fullscreenCameraGrid.style.setProperty("--fullscreen-rows", String(rows));
+}
+
 function renderGrid() {
-  const visibleCameras = getFilteredCameras();
-  const pageCount = Math.max(1, Math.ceil(visibleCameras.length / DRONES_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(cameras.length / DRONES_PER_PAGE));
   currentPage = Math.min(currentPage, pageCount);
   const startIndex = (currentPage - 1) * DRONES_PER_PAGE;
-  const pageCameras = visibleCameras.slice(startIndex, startIndex + DRONES_PER_PAGE);
+  const pageCameras = cameras.slice(startIndex, startIndex + DRONES_PER_PAGE);
 
+  updateCameraGridLayout(cameraGrid, pageCameras.length);
   cameraGrid.replaceChildren(...pageCameras.map((camera) => createCameraCard(camera)));
-  emptyState.hidden = visibleCameras.length > 0;
-  cameraCount.textContent = visibleCameras.length
-    ? `${startIndex + 1}-${startIndex + pageCameras.length} / ${visibleCameras.length}대`
-    : "0대 표시";
+  emptyState.hidden = cameras.length > 0;
   pageIndicator.textContent = `${currentPage} / ${pageCount}`;
   pagePrevious.disabled = currentPage === 1;
   pageNext.disabled = currentPage === pageCount;
@@ -138,18 +254,13 @@ function renderGrid() {
   if (fullscreenMode === "grid") renderFullscreenGrid();
 }
 
-function getFilteredCameras() {
-  const selectedDrone = droneFilter.value;
-  return cameras.filter((camera) => selectedDrone === "all" || camera.droneId === selectedDrone);
-}
-
 function renderFullscreenGrid() {
-  const visibleCameras = getFilteredCameras();
-  const pageCount = Math.max(1, Math.ceil(visibleCameras.length / DRONES_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(cameras.length / DRONES_PER_PAGE));
   currentPage = Math.min(currentPage, pageCount);
   const startIndex = (currentPage - 1) * DRONES_PER_PAGE;
-  const pageCameras = visibleCameras.slice(startIndex, startIndex + DRONES_PER_PAGE);
+  const pageCameras = cameras.slice(startIndex, startIndex + DRONES_PER_PAGE);
 
+  updateFullscreenGridLayout(pageCameras.length);
   fullscreenCameraGrid.replaceChildren(...pageCameras.map((camera) => createCameraCard(camera, false)));
   fullscreenPageIndicator.textContent = `${currentPage} / ${pageCount}`;
   fullscreenPagePrevious.disabled = currentPage === 1;
@@ -157,7 +268,7 @@ function renderFullscreenGrid() {
 }
 
 function stepPage(delta) {
-  const pageCount = Math.max(1, Math.ceil(getFilteredCameras().length / DRONES_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(cameras.length / DRONES_PER_PAGE));
   currentPage = Math.min(pageCount, Math.max(1, currentPage + delta));
   renderGrid();
 }
@@ -177,7 +288,6 @@ function renderSingleCamera() {
   details.className = "single-camera-details";
   for (const [label, value] of [
     ["카메라", `${camera.id} · ${camera.name}`],
-    ["연결 드론", camera.droneId || "미할당"],
     ["상태", getStatusLabel(camera)],
     ["위치", camera.location],
   ]) {
@@ -191,6 +301,7 @@ function renderSingleCamera() {
     item.append(title, content);
     details.append(item);
   }
+  details.append(createDroneAssignmentSelect(camera));
   card.append(details);
   singleCameraContent.replaceChildren(card);
 }
@@ -330,6 +441,10 @@ async function closeFullscreen() {
 }
 
 function showSingleCamera(cameraId) {
+  const selectedCamera = cameras.find((camera) => camera.id === cameraId);
+  if (selectedCamera?.droneId) {
+    saveSelectedMainDroneId(selectedCamera.droneId, cameras);
+  }
   singleCameraSelect.value = cameraId;
   gridPanel.hidden = true;
   singlePanel.hidden = false;
@@ -339,16 +454,11 @@ function showSingleCamera(cameraId) {
 function showCameraGrid() {
   singlePanel.hidden = true;
   gridPanel.hidden = false;
+  renderGrid();
 }
 
 function initializeSelectors() {
-  for (const camera of cameras) {
-    const option = document.createElement("option");
-    option.value = camera.droneId;
-    option.textContent = camera.droneId;
-    droneFilter.append(option);
-  }
-
+  singleCameraSelect.replaceChildren();
   for (const camera of cameras) {
     const option = document.createElement("option");
     option.value = camera.id;
@@ -362,15 +472,17 @@ cameraGrid.addEventListener("click", (event) => {
   if (button) showSingleCamera(button.dataset.cameraId);
 });
 
-droneFilter.addEventListener("change", () => {
-  currentPage = 1;
-  renderGrid();
-});
 pagePrevious.addEventListener("click", () => stepPage(-1));
 pageNext.addEventListener("click", () => stepPage(1));
 fullscreenPagePrevious.addEventListener("click", () => stepPage(-1));
 fullscreenPageNext.addEventListener("click", () => stepPage(1));
-singleCameraSelect.addEventListener("change", renderSingleCamera);
+singleCameraSelect.addEventListener("change", () => {
+  const selectedCamera = cameras.find((camera) => camera.id === singleCameraSelect.value);
+  if (selectedCamera?.droneId) {
+    saveSelectedMainDroneId(selectedCamera.droneId, cameras);
+  }
+  renderSingleCamera();
+});
 document.getElementById("back-to-grid").addEventListener("click", showCameraGrid);
 document.getElementById("open-grid-fullscreen").addEventListener("click", () => openFullscreen("grid"));
 document.getElementById("open-compare-fullscreen").addEventListener("click", () => openFullscreen("compare"));
@@ -389,8 +501,61 @@ fullscreenOverlay.addEventListener("keydown", (event) => {
   }
 });
 
-const onlineCount = cameras.filter((camera) => camera.status === "online").length;
-const offlineCount = cameras.filter((camera) => camera.status === "offline").length;
-summary.textContent = `${cameras.length}대 등록 · 연결 ${onlineCount} · 오프라인 ${offlineCount}`;
+const onlineCount = availableDrones.filter((drone) => drone.status === "online").length;
+const offlineCount = availableDrones.filter((drone) => drone.status === "offline").length;
+summary.textContent = droneDataError
+  ? `드론 목록을 불러오지 못했습니다: ${droneDataError.message}`
+  : `${availableDrones.length}대 등록 · 연결 ${onlineCount} · 오프라인 ${offlineCount}`;
+if (droneDataError) console.error("CCTV 드론 목록을 불러오지 못했습니다.", droneDataError);
 initializeSelectors();
 renderGrid();
+
+async function loadCctvApiData() {
+  try {
+    const response = await requestApi("/api/cctv", "GET");
+    if (!response || !Array.isArray(response.drones)) return;
+
+    const locations = getOperationLocationOptions();
+    availableDrones = response.drones.map((drone, index) => ({
+      id: drone.drone_id,
+      name: drone.drone_name || drone.drone_id,
+      defaultLocation: drone.area?.area_name
+        || getDroneLocation(drone.drone_id, locations[index % locations.length]),
+      status: [1, 2].includes(Number(drone.status)) || drone.status === "ACTIVE" ? "online" : "offline",
+    }));
+    if (availableDrones.some((drone) => typeof drone.id !== "string" || !drone.id)) {
+      throw new Error("CCTV 응답에 올바르지 않은 드론 ID가 포함되어 있습니다.");
+    }
+    cameras = createCameraSlots(availableDrones);
+    droneDataError = null;
+    currentPage = 1;
+    getSelectedMainDroneId(availableDrones);
+    initializeSelectors();
+    renderGrid();
+
+    const onlineCount = availableDrones.filter((drone) => drone.status === "online").length;
+    const offlineCount = availableDrones.filter((drone) => drone.status === "offline").length;
+    summary.textContent = `${availableDrones.length}대 등록 · 연결 ${onlineCount} · 오프라인 ${offlineCount}`;
+  } catch (error) {
+    console.warn("CCTV API를 사용할 수 없어 등록된 드론 목록을 표시합니다.", error);
+  }
+}
+
+loadCctvApiData();
+
+function syncAdaptiveGridLayout() {
+  const startIndex = (currentPage - 1) * DRONES_PER_PAGE;
+  const pageCameras = cameras.slice(startIndex, startIndex + DRONES_PER_PAGE);
+  updateCameraGridLayout(cameraGrid, pageCameras.length);
+  if (fullscreenMode === "grid") {
+    updateFullscreenGridLayout(pageCameras.length);
+  }
+}
+
+if (typeof ResizeObserver === "function") {
+  const cctvResizeObserver = new ResizeObserver(syncAdaptiveGridLayout);
+  cctvResizeObserver.observe(gridPanel);
+  cctvResizeObserver.observe(fullscreenOverlay);
+} else {
+  window.addEventListener("resize", syncAdaptiveGridLayout);
+}

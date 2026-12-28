@@ -1,6 +1,8 @@
 from core.database import DBConnection
-from dao.cctv_dao import CCTVDAO
+from dao.cctv_dao import CCTVDAO2, get_cctv_response
 from schema.cctv_schemas import *
+from fastapi import HTTPException
+import oracledb
 
 
 def get_cctvs2() -> CCTVResponse:
@@ -17,11 +19,16 @@ def get_cctvs2() -> CCTVResponse:
 
 
 def get_cctvs() -> CCTVResponse:
-    drones = []
-    if drones is None:
+    try:
+        with DBConnection.get_connection() as conn:
+            response = get_cctv_response(conn, 4)
+    except oracledb.Error as exc:
+        raise HTTPException(status_code=503, detail="CCTV 데이터를 조회할 DB가 준비되지 않았습니다.") from exc
+
+    if response is None:
         return CCTVResponse(drones=[])
-    
-    return CCTVResponse(drones=[])
+
+    return response
 
 def _get_drone() -> DroneSummary:
     

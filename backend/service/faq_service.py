@@ -1,5 +1,4 @@
-from cctv_service import DroneSummary
-from cctv_service import get_areas
+from schema.cctv_schemas import DroneSummary
 from schema.drone_schemas import ChangeAreaRequest
 
 
