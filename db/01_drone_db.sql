@@ -1,6 +1,6 @@
 -- =====================================================================
 -- AcornDrone 전체 DB 생성 (테이블 12개 + 기본 데이터)
--- 실행 계정: drone
+-- 실행 계정: detection
 -- 순서
 --   0) 기존 테이블 삭제 (이미 테이블 만드신 분만 delete_all.sql로 먼저 삭제)
 --   1) 코드 테이블        drone_status_code, area_code, weather_code, object_code
