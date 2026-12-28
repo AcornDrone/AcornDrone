@@ -60,7 +60,7 @@ class WeatherReport:
     def save(self, directory, **info):
         result = {**info, **self.summary()}
         folder = Path(directory)
-        folder.mkdir(parents=True, exist_ok=False)
+        folder.mkdir(parents=True, exist_ok=True)
         with (folder / "metrics.json").open("w", encoding="utf-8") as stream:
             json.dump(result, stream, indent=2, ensure_ascii=False, allow_nan=False)
         with (folder / "by_weather.csv").open("w", encoding="utf-8-sig", newline="") as stream:

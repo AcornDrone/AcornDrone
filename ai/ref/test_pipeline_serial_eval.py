@@ -177,7 +177,9 @@ def main(parse=parse_args):
 
     # 3. YOLO 평가
     from ultralytics import YOLO
+    from ai.utils.visualize import save_plot_png
     yolo = YOLO(str(args.yolo))
+    yolo.add_callback("on_plot_figure", save_plot_png)
     results = {}
     for name, folders in targets.items():
         yaml_path = write_eval_yaml(yaml_dir / f"{name}.yaml", root, args.split, folders, names, nc)
