@@ -7,13 +7,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from core.database import DBConnection
 from dao import has_column, query
-from dao.drone_dao import AreaDAO, DroneDAO
+from dao.drone_dao import AreaDAO
+from dao.cctv_dao import CCTVDAO
+from dao.dashboard_dao import DashboardDAO
 from dao.member_dao import MemberDAO
 from dao.report_dao import FaqDAO, NoticeDAO, ReportDAO
 
 
 def main():
-    d = DroneDAO()
     with DBConnection.get_connection() as conn:
         columns = query(
             conn,
@@ -44,12 +45,13 @@ def main():
         for dao in (FaqDAO(), NoticeDAO(), ReportDAO(), MemberDAO()):
             print(type(dao).__name__, dao.find_page(conn, page_size=1)["total"])
         print("구역 수", len(AreaDAO().find_all(conn)))
-        print("사용 현황", d.get_active_count(conn))
-        rows = d.get_drones(conn)
+        print("사용 현황", DashboardDAO.select_usage(conn))
+        rows = CCTVDAO.select_drones(conn)
         print("화면 수", len(rows))
         if rows:
-            graph = d.get_graph(conn, rows[0]["drone"]["drone_id"])
-            print("그래프 계열 수", len(graph["series"]))
+            graph = DashboardDAO.select_graph(conn, rows[0]["area_id"])
+            print("그래프 집계 행 수", len(graph))
+            print("그래프 계열 수", len(DashboardDAO.select_objects(conn)))
         for table, field in [
             ("member", "guide_seen"),
             ("member_drone", "drone_id"),

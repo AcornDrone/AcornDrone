@@ -6,10 +6,6 @@ AND user_generated='YES' ORDER BY table_name,internal_column_id;
 SELECT constraint_name,search_condition_vc FROM user_constraints
  WHERE table_name='MEMBER' AND constraint_type='C';
 SELECT board_type,del_yn,COUNT(*) AS cnt FROM board GROUP BY board_type,del_yn;
-SELECT d.drone_id,c.area_name,s.status_name FROM drone d
- JOIN drone_status_code s ON d.status=s.status
- LEFT JOIN area a ON d.drone_id=a.drone_id AND a.del_yn='N'
- LEFT JOIN area_code c ON c.area_id=a.area_id WHERE d.del_yn='N';
 SELECT drone_id, COUNT(*) AS cnt FROM area WHERE del_yn='N' AND drone_id IS NOT NULL
  GROUP BY drone_id HAVING COUNT(*)>1;
 SELECT sequence_name FROM user_sequences WHERE sequence_name = 'AREA_CODE_SEQ';
@@ -60,29 +56,68 @@ WHERE (table_name IN ('DRONE','AREA','MEMBER_DRONE') AND column_name='DRONE_ID')
 -- API-10,11 대상 기체 저장용. DB 담당자 검토 전 실행 금지. 기존 보고서는 NULL 허용.
 -- ALTER TABLE board ADD (drone_id CHAR(16) REFERENCES drone(drone_id));
 
+-- API-07 CCTV 최대 4대
+SELECT d.drone_id, d.drone_name, d.status, a.area_id, c.area_name
 
-SELECT d.drone_id, d.drone_name, d.status,
-      a.area_id, c.area_name
 FROM drone d
-LEFT JOIN area a
-   ON a.drone_id = d.drone_id AND a.del_yn = 'N'
-LEFT JOIN area_code c
-   ON c.area_id = a.area_id
+LEFT JOIN (
+    SELECT drone_id, MIN(area_id) AS area_id
+    FROM area
+    WHERE del_yn = 'N' AND drone_id IS NOT NULL
+    GROUP BY drone_id
+) a ON a.drone_id = d.drone_id
+LEFT JOIN area_code c ON c.area_id = a.area_id
 WHERE d.del_yn = 'N'
-ORDER BY d.drone_name;
+ORDER BY d.drone_name, d.drone_id FETCH FIRST 4 ROWS ONLY;
 
+-- API-04 메인 기체
+SELECT d.drone_id, d.drone_name, d.status, a.area_id, c.area_name
+
+FROM drone d
+LEFT JOIN (
+    SELECT drone_id, MIN(area_id) AS area_id
+    FROM area
+    WHERE del_yn = 'N' AND drone_id IS NOT NULL
+    GROUP BY drone_id
+) a ON a.drone_id = d.drone_id
+LEFT JOIN area_code c ON c.area_id = a.area_id
+WHERE d.del_yn = 'N' AND d.drone_id = :drone_id;
+
+-- API-04,07 이미지 페이지 (첫 페이지 after_seq=0, last_seq=2)
 SELECT *
-              FROM (
-                    SELECT ROW_NUMBER() OVER (
-                               ORDER BY i.cap_dt DESC, i.orig_id DESC
-                           ) AS seq,
-                           i.orig_id,
-                           i.orig_path  AS original_url,
-                           i.clean_path AS restored_url,
-                           i.det_path   AS detected_url,
-                           COUNT(*) OVER () AS img_count
-                      FROM image i
-                     WHERE i.area_id = :area_id
-                   )
-             WHERE seq <= 2
-             ORDER BY seq;
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY i.cap_dt DESC, i.orig_id DESC) AS seq,
+           i.orig_id, i.orig_path AS original_url, i.clean_path AS restored_url,
+           i.det_path AS detected_url, i.cap_dt, COUNT(*) OVER () AS img_count
+    FROM image i
+    JOIN area a ON i.area_id = a.area_id AND a.del_yn = 'N'
+    WHERE i.area_id = :area_id
+)
+WHERE seq > :after_seq AND seq <= :last_seq
+ORDER BY seq;
+
+-- API-05 최근 이미지 10장
+SELECT i.orig_id, i.cap_dt, t.obj_cls, COUNT(t.det_id) AS cnt
+FROM (
+    SELECT orig_id, cap_dt
+    FROM image
+    WHERE area_id = :area_id
+    ORDER BY cap_dt DESC, orig_id DESC
+    FETCH FIRST 10 ROWS ONLY
+) i
+LEFT JOIN detection t
+ON t.orig_id = i.orig_id
+GROUP BY i.orig_id, i.cap_dt, t.obj_cls
+ORDER BY i.cap_dt, i.orig_id, t.obj_cls;
+
+-- API-05 분류 목록
+SELECT obj_cls, obj_name
+FROM object_code
+ORDER BY obj_cls;
+
+-- API-06 전체 기체 사용 현황
+SELECT COUNT(CASE WHEN status IN (1, 2) THEN 1 END) AS active,
+       COUNT(CASE WHEN status = 0 THEN 1 END) AS idle,
+       COUNT(*) AS total
+FROM drone
+WHERE del_yn = 'N';

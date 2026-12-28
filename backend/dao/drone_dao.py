@@ -1,20 +1,27 @@
-"""API-04~06,08,24~28. 실제 기체 제어 없이 DB의 데모 배치를 변경한다."""
+"""기체 관리 및 작전지 배치. 트랜잭션은 호출자가 관리한다."""
 
-from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from schema.cctv_schemas import DroneSummary
+from schema.cctv_schemas import AreaSummary, DroneSummary
 
-from . import dashboard_dao, execute, has_column, one, query, require
-from .cctv_dao import CCTVDAO, drone_summary
-
-if TYPE_CHECKING:
-    from schema.drone_schemas import ChangeAreaRequest
-
-KST = dashboard_dao.KST
+from . import execute, has_column, one, query, require
+from .cctv_dao import CCTVDAO, DRONE_FROM
+from .dashboard_dao import DashboardDAO
 
 
-class DroneDAO(CCTVDAO):
+class DroneDAO:
+    @staticmethod
+    def _sql(conn):
+        battery = "d.battery" if has_column(conn, "drone", "battery") else "NULL"
+        altitude = "d.altitude" if has_column(conn, "drone", "altitude") else "NULL"
+        return f"""
+            SELECT d.drone_id, d.drone_name, c.area_name AS sector, a.area_id,
+                   s.status_name AS status, {battery} AS battery, {altitude} AS altitude
+            {DRONE_FROM}
+            JOIN drone_status_code s ON d.status = s.status
+            WHERE d.del_yn = 'N'
+        """
+
     def get_all(self, conn):
         return query(conn, self._sql(conn) + " ORDER BY d.drone_id")
 
@@ -24,7 +31,7 @@ class DroneDAO(CCTVDAO):
     do_select_one = get_drone_status
 
     def get_active_count(self, conn):
-        return dashboard_dao.get_active_count(conn)
+        return DashboardDAO.select_usage(conn)
 
     def _assign(self, conn, drone_id, zone_id):
         # 잠금 순서를 통일하고 기존 배치 확인 후에만 이동한다.
@@ -133,69 +140,48 @@ class DroneDAO(CCTVDAO):
 
     do_save, do_delete = insert, delete_by_id
 
-    def get_dashboard(self, conn, drone_id):
-        item = self.get_drone(conn, drone_id)
-        if item is not None:
-            item["input_url"] = item["video_url"]
-        return item
-
-    def get_graph(self, conn, drone_id, *, now=None):
-        """기존 클래스 호출에서 제공하던 이미지 경로와 graph_data를 유지한다."""
-        graph = dashboard_dao.get_graph(conn, drone_id, now=now)
-        if graph is None:
+    def get_drone(self, conn, drone_id):
+        """API-08용 현재 배치와 CCTV 첫 페이지를 조회한다."""
+        row = DashboardDAO.select_main_drone(conn, drone_id)
+        if row is None:
             return None
-        screen = self.get_drone(conn, drone_id)
-        if screen is None:
-            return None
-        return {
-            **graph,
-            "result_url": screen["result_url"],
-            "graph_data": {"time": graph["times"], "series": graph["series"]},
-        }
-
-
-def get_dashboard(conn, drone_id):
-    """서비스 응답용 areas와 기존 DAO 호출용 area를 함께 제공한다."""
-    row = dashboard_dao.get_dashboard(conn, drone_id)
-    if row is None:
-        return None
-    return {**row, "area": row["areas"]}
+        area_id = row.pop("area_id")
+        area_name = row.pop("area_name")
+        row["area"] = None
+        if area_id is not None:
+            images = CCTVDAO.select_images(conn, area_id)
+            count = images[0]["img_count"] if images else 0
+            keys = ("seq", "orig_id", "original_url", "restored_url", "detected_url")
+            row["area"] = {
+                "area_id": area_id,
+                "area_name": area_name,
+                "img_count": count,
+                "items": [{k: image[k] for k in keys} for image in images],
+                "next_after": images[-1]["seq"] if images and images[-1]["seq"] < count else None,
+            }
+        return row
 
 
 def change_areas(conn, drone_id, area_id):
-    """배치 변경 후 DroneSummary 반환. 커밋은 서비스에서 수행한다."""
+    """배치 변경 후 현재 기체 정보를 반환한다. 커밋은 서비스에서 수행한다."""
     dao = DroneDAO()
     if dao.update_demo_zone(conn, drone_id, area_id) is None:
         return None
-    return drone_summary(dao.get_drone(conn, drone_id))
+    return dao.get_drone(conn, drone_id)
 
 
-# 기존 서비스의 drone_dao 호출 경로를 유지하고 대시보드 로직은 한 곳에서 관리한다.
-get_graph = dashboard_dao.get_graph
-get_usage_counts = dashboard_dao.get_usage_counts
-get_active_count = dashboard_dao.get_active_count
-get_dashboard_model = dashboard_dao.get_dashboard_model
-get_graph_model = dashboard_dao.get_graph_model
-get_usage_model = dashboard_dao.get_usage_model
-
-
-def change_areas_model(
-    conn, drone_id: str, request: "ChangeAreaRequest | int | dict"
-) -> DroneSummary | None:
-    """ChangeAreaRequest 검증 후 변경한다. 반환 검증 실패 시 호출 서비스가 롤백한다."""
+def change_areas_model(conn, drone_id: str, request) -> DroneSummary | None:
+    """기존 정수, 사전 및 요청 모델 호출을 지원한다."""
     from typing import Annotated
-
-    # Router는 request.area_id를 정수로 전달한다. 변경 전에 응답으로 표현할 수 있는 ID인지 확인한다.
     from pydantic import TypeAdapter
-    from schema.drone_schemas import ChangeAreaRequest
 
-    TypeAdapter(
-        Annotated[str, *DroneSummary.model_fields["drone_id"].metadata]
-    ).validate_python(drone_id)
-    if type(request) is int:
-        request = {"area_id": request}
-    data = ChangeAreaRequest.model_validate(request)
-    row = change_areas(conn, drone_id, data.area_id)
+    did = TypeAdapter(Annotated[str, *DroneSummary.model_fields["drone_id"].metadata])
+    aid = TypeAdapter(Annotated[int, *AreaSummary.model_fields["area_id"].metadata])
+    did.validate_python(drone_id)
+    if isinstance(request, dict):
+        request = request.get("area_id")
+    area_id = aid.validate_python(getattr(request, "area_id", request), strict=True)
+    row = change_areas(conn, drone_id, area_id)
     return None if row is None else DroneSummary.model_validate(row)
 
 

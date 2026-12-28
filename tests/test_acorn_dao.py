@@ -1,6 +1,9 @@
 """SQLite 대역으로 데이터 처리와 바인딩을 확인한다. Oracle 구문 검증은 별도다."""
 
 import re
+from contextlib import nullcontext
+from types import SimpleNamespace
+from fastapi import HTTPException
 import sqlite3
 import sys
 import unittest
@@ -14,11 +17,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from schema import cctv_schemas
 
-# 팀의 dashboard_schemas는 cctv_schemas를 최상위 모듈명으로 가져온다.
-with patch.dict(sys.modules, {"cctv_schemas": cctv_schemas}):
-    from schema.dashboard_schemas import DashboardResponse, GraphResponse
+from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse
+from dao.cctv_dao import CCTVDAO
+from dao.dashboard_dao import DashboardDAO
+from dao import drone_dao, report_dao
 
-from dao import cctv_dao, drone_dao, report_dao
+# 실제 서비스 로직을 실행하되 .env 로딩과 Oracle 접속만 대체한다.
+with patch.dict(sys.modules, {"core.database": SimpleNamespace(DBConnection=Mock())}):
+    from service import cctv_service, dashboard_service
+
 from dao.auth_dao import AuthDAO
 from dao.drone_dao import AreaDAO, DroneDAO
 from dao.member_dao import MemberDAO
@@ -94,7 +101,7 @@ class Cursor:
         sql = re.sub(r"SELECT \w+\.NEXTVAL AS num FROM dual", "SELECT 3 AS num", sql)
         sql = sql.replace(" RETURNING board_id INTO :new_id", "")
         var = params.pop("new_id", None)
-        sql = sql.replace("FETCH FIRST 1 ROW ONLY", "LIMIT 1")
+        sql = re.sub(r"FETCH FIRST (\d+) ROWS? ONLY", r"LIMIT \1", sql)
         params = {
             k: v.isoformat(sep=" ") if isinstance(v, datetime) else v
             for k, v in params.items()
@@ -112,6 +119,8 @@ class Cursor:
     def fetchall(self):
         rows = [self.rowfactory(*r) for r in self.cur]
         for row in rows:
+            if row.get("cap_dt"):
+                row["cap_dt"] = datetime.fromisoformat(row["cap_dt"])
             if row.get("bucket"):
                 row["bucket"] = datetime.fromisoformat(row["bucket"])
             if row.get("capture_time"):
@@ -129,6 +138,12 @@ class Cases(unittest.TestCase):
         self.auth = AuthDAO()
         self.d = DroneDAO()
         self.c = self.conn
+        for module in (cctv_service, dashboard_service):
+            use_db = patch.object(module, "DBConnection")
+            use_db.start().get_connection.side_effect = lambda: nullcontext(self.c)
+            self.addCleanup(use_db.stop)
+        self.did = "f415752514d94552"
+        self.idle = "cbbc4d3d664c4752"
         self.auth.do_save(
             {
                 "member_no": "a",
@@ -229,49 +244,44 @@ class Cases(unittest.TestCase):
             drones.delete_by_id(self.c, d["drone_id"])
 
     def test_cctv(self):
-        self.assertEqual(self.d.get_active_count(self.c), {"active": 1, "idle": 1})
-        self.assertEqual(len(self.d.get_cctv_slots(self.c)["slots"]), 4)
+        self.assertEqual(self.d.get_active_count(self.c), {"active": 1, "idle": 1, "total": 2})
         self.assertIsNone(self.d.get_drone(self.c, "none"))
-        self.db.executescript("""
-        INSERT INTO image VALUES('i1',1,'a','old','b','2026-12-01 10:00'),('i2',1,'c','clean','d','2026-12-01 11:00');
-        INSERT INTO detection VALUES('i2',1,'2026-12-01 11:01',0);
-        INSERT INTO object_code VALUES(0,'sample'),(1,'other');
-        """)
-        self.assertEqual(
-            self.d.get_dashboard(self.c, "f415752514d94552")["restored_url"], "clean"
-        )
-        self.assertEqual(
-            self.d.get_details(self.c, "f415752514d94552")["original_url"], "c"
-        )
-        self.assertEqual(
-            self.d.get_graph(
-                self.c, "f415752514d94552", now=datetime(2026, 12, 1, 11, 30)
-            )["series"][0]["counts"],
-            [0, 0, 0, 0, 0, 1],
-        )
+        self.assertEqual(self.d.get_drone_status(self.c, self.did)["status"], "복귀중")
+        self.assertIsNone(self.d.get_drone_status(self.c, self.did)["battery"])
+
+    def test_multiple_areas(self):
+        self.db.execute("UPDATE area SET drone_id=?", (self.did,))
+        rows = CCTVDAO.select_drones(self.c)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(self.d.get_all(self.c)), 2)
+        for chosen in (1, 2):
+            main = DashboardDAO.select_main_drone(self.c, self.did)
+            rows = CCTVDAO.select_drones(self.c)
+            self.assertEqual([r for r in rows if r["drone_id"] == self.did], [main])
+            self.assertEqual(main["area_id"], chosen)
+            self.db.execute("UPDATE area SET del_yn='Y' WHERE area_id=?", (chosen,))
+        self.assertIsNone(self.d.get_drone(self.c, self.did)["area"])
 
     def test_image_without_detection(self):
         self.db.execute(
             "INSERT INTO image VALUES('i9',1,'raw','clean-only','result','2026-12-01 11:00')"
         )
-        row = self.d.get_dashboard(self.c, "f415752514d94552")
-        self.assertEqual(row["restored_url"], "clean-only")
-        self.assertEqual(row["area"]["items"][0]["restored_url"], "clean-only")
-        self.assertEqual(row["status"], 2)
-        self.assertEqual(row["drone"]["status"], "복귀중")
+        row = dashboard_service.get_dashboard(self.did)
+        self.assertEqual(row.area.items[0].restored_url, "clean-only")
+        self.assertEqual(row.status, 2)
+        self.assertEqual(row.capture_time.isoformat(), "2026-12-01T11:00:00+09:00")
 
     def test_image_page(self):
         self.db.executescript("""
         INSERT INTO image VALUES('i1',1,'a','clean1','x','2026-12-01 10:00'),('i2',1,'b','clean2','y','2026-12-01 10:00');
         INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0),('i1',2,'2026-12-01 10:02',1);
         """)
-        self.assertEqual(
-            self.d.get_details(self.c, "f415752514d94552")["restored_url"], "clean2"
-        )
-        self.assertEqual(
-            self.d.get_images(self.c, 1, 1, 1)[0]["restored_url"], "clean1"
-        )
-        self.assertEqual(self.d.get_images(self.c, 1, 2, 1), [])
+        self.assertEqual(CCTVDAO.select_images(self.c, 1)[0]["restored_url"], "clean2")
+        page = CCTVDAO.select_images(self.c, 1, after=1, limit=1)
+        self.assertEqual(page[0]["restored_url"], "clean1")
+        self.assertEqual(CCTVDAO.select_images(self.c, 1, after=2), [])
+        self.db.execute("UPDATE area SET del_yn='Y'")
+        self.assertEqual(CCTVDAO.select_images(self.c, 1), [])
 
     def test_id_validation(self):
         self.db.executescript(EXTRA)
@@ -286,103 +296,111 @@ class Cases(unittest.TestCase):
         )
 
     def test_no_frame(self):
-        item = self.d.get_dashboard(self.c, "f415752514d94552")
-        self.assertIsNone(item["restored_url"])
-        self.assertEqual(item["area"]["img_count"], 0)
-        self.assertIsNone(self.d.get_dashboard(self.c, "cbbc4d3d664c4752")["area"])
+        item = dashboard_service.get_dashboard(self.did)
+        self.assertIsNone(item.capture_time)
+        self.assertEqual(item.area.img_count, 0)
+        self.assertEqual(item.area.items, [])
+        self.assertIsNone(dashboard_service.get_dashboard(self.idle).area)
 
     def test_service_cctvs(self):
-        rows = cctv_dao.get_cctvs(self.c, limit=4)["drones"]
+        rows = cctv_service.get_cctvs().model_dump()["drones"]
         self.assertEqual(len(rows), 2)
-        self.assertEqual(len(cctv_dao.get_cctvs(self.c, limit=1)["drones"]), 1)
-        self.assertEqual(set(rows[1]), {"drone_id", "drone_name", "status", "area"})
-        self.assertEqual(rows[1]["area"]["itmes"], [])
-        self.assertEqual(rows[1]["drone_id"], "f415752514d94552")
+        row = next(r for r in rows if r["drone_id"] == self.did)
+        self.assertEqual(set(row), {"drone_id", "drone_name", "status", "area"})
+        self.assertEqual(row["area"]["items"], [])
         self.db.execute("UPDATE drone SET del_yn='Y'")
-        self.assertEqual(cctv_dao.get_cctvs(self.c), {"drones": []})
+        self.assertEqual(cctv_service.get_cctvs().drones, [])
 
     def test_cctv_nested_models(self):
         self.db.execute("INSERT INTO image VALUES('i1',1,'a','c','d','2026-12-01 03:00')")
-        result = cctv_dao.get_cctv(self.c)
+        result = cctv_service.get_cctvs()
         self.assertIsInstance(result, cctv_schemas.CCTVResponse)
-        self.assertEqual(result.model_dump(), cctv_dao.get_cctvs(self.c))
         drone = next(d for d in result.drones if d.drone_id == "f415752514d94552")
         self.assertIsInstance(drone, cctv_schemas.DroneSummary)
         self.assertIsInstance(drone.area, cctv_schemas.AreaSummary)
-        self.assertIsInstance(drone.area.itmes[0], cctv_schemas.CCTVImage)
-        self.assertEqual(drone.area.itmes[0].orig_id, "i1")
+        self.assertIsInstance(drone.area.items[0], cctv_schemas.CCTVImage)
+        self.assertEqual(drone.area.items[0].orig_id, "i1")
 
     def test_cctv_rejects_invalid_frame(self):
         self.db.execute("INSERT INTO image VALUES('123456789',1,'a','c','d','2026-12-01 03:00')")
         with self.assertRaises(ValidationError) as caught:
-            cctv_dao.get_cctvs(self.c)
+            cctv_service.get_cctvs()
         error = caught.exception.errors()[0]
         self.assertEqual(error["loc"][-1], "orig_id")
         self.assertEqual(error["type"], "string_too_long")
 
     def test_service_dashboard(self):
-        row = drone_dao.get_dashboard(self.c, "f415752514d94552")
-        self.assertEqual(row["area"]["area_name"], "가")
-        self.assertIsNone(row["capture_time"])
-        self.assertIsNone(drone_dao.get_dashboard(self.c, "missing"))
-        idle = drone_dao.get_dashboard(self.c, "cbbc4d3d664c4752")
-        self.assertIsNone(idle["area"])
-        self.assertIsNone(DashboardResponse.model_validate(idle).areas)
+        result = dashboard_service.get_dashboard(self.did)
+        self.assertIsInstance(result, DashboardResponse)
+        self.assertEqual(result.area.area_name, "가")
+        self.assertNotIn("areas", result.model_dump())
+        self.db.execute("UPDATE drone SET del_yn='Y'")
+        for fn in (dashboard_service.get_dashboard, dashboard_service.get_graph):
+            for did in (self.did, "missing"):
+                with self.assertRaises(HTTPException) as caught:
+                    fn(did)
+                self.assertEqual(caught.exception.status_code, 404)
 
-    def test_service_graph(self):
-        did = "f415752514d94552"
-        self.assertIsNone(drone_dao.get_graph(self.c, did))
+    def seed_objects(self):
         self.db.executemany(
             "INSERT INTO object_code VALUES(?,?)", [(i, str(i)) for i in range(7)]
         )
+
+    def test_service_graph(self):
+        self.seed_objects()
+        self.assertEqual(dashboard_service.get_graph(self.idle).times, [])
         self.db.executescript("""
-        INSERT INTO image VALUES('i1',1,'a','clean','b','2026-12-01 10:00');
-        INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0);
+        INSERT INTO image VALUES('i1',1,'a','c','d','2026-12-01 10:00:00'),
+        ('i2',1,'a','c','d','2026-12-01 10:00:07');
+        INSERT INTO detection VALUES('i1',1,'2026-12-01 10:01',0),
+        ('i1',2,'2026-12-01 10:02',0), ('i1',3,'2026-12-01 10:03',1);
         """)
-        graph = drone_dao.get_graph(self.c, did, now=datetime(2026, 12, 1, 14, 15))
-        self.assertEqual(GraphResponse.model_validate(graph).drone_id, did)
-        self.assertEqual([t.hour for t in graph["times"]], list(range(9, 15)))
-        self.assertEqual(graph["times"][0].isoformat(), "2026-12-01T09:00:00+09:00")
-        self.assertEqual(
-            [x["counts"] for x in graph["series"]], [[0, 1, 0, 0, 0, 0]] + [[0] * 6] * 6
-        )
+        graph = dashboard_service.get_graph(self.did)
+        self.assertIsInstance(graph, GraphResponse)
+        self.assertEqual(graph.times, [5, 12])
+        self.assertEqual([s.counts for s in graph.series], [[2, 0], [1, 0]] + [[0, 0]] * 5)
 
     def test_window_bounds(self):
-        self.db.executescript("""
-        INSERT INTO object_code VALUES(0,'A');
-        INSERT INTO image VALUES('i1',1,'a','c','d','2026-12-01 03:00');
-        INSERT INTO detection VALUES('i1',1,'2026-12-01 08:59:59',0),
-        ('i1',2,'2026-12-01 09:00:00',0),('i1',3,'2026-12-01 14:05:01',0),
-        ('i1',4,'2026-12-01 14:05:00',0);
-        """)
-        for day, counts in [(1, [1, 0, 0, 0, 0, 1]), (2, [0] * 6)]:
-            g = drone_dao.get_graph(
-                self.c, "f415752514d94552", now=datetime(2026, 12, day, 14, 5)
-            )
-            self.assertEqual(g["series"][0]["counts"], counts)
+        self.seed_objects()
+        self.db.executemany(
+            "INSERT INTO image VALUES(?,1,'a','c','d',?)",
+            [(f"i{i:02}", f"2026-12-01 10:00:{i:02}") for i in range(12)],
+        )
+        self.db.execute("INSERT INTO detection VALUES('i01',1,'2026-12-01 10:02',0)")
+        rows = DashboardDAO.select_graph(self.c, 1)
+        self.assertEqual([r["orig_id"] for r in rows], [f"i{i:02}" for i in range(2, 12)])
+        graph = dashboard_service.get_graph(self.did)
+        self.assertEqual(graph.times, list(range(5, 15)))
+        self.assertTrue(all(s.counts == [0] * 10 for s in graph.series))
 
     def test_cctv_limit_and_pages(self):
         self.db.executescript("""
         INSERT INTO image VALUES('i1',1,'a','c','d','2026-12-01 03:00'),
         ('i2',1,'b','c','d','2026-12-01 04:00'),('i3',1,'c','c','d','2026-12-01 05:00');
         """)
-        row = drone_dao.get_dashboard(self.c, "f415752514d94552")
-        dashboard = DashboardResponse.model_validate(row)
-        self.assertEqual(row["areas"], row["area"])
-        self.assertEqual(dashboard.areas.model_dump(), row["area"])
-        self.assertEqual(row["capture_time"].isoformat(), "2026-12-01T05:00:00+09:00")
-        area = row["area"]
-        self.assertEqual(area, cctv_dao.get_cctvs(self.c)["drones"][1]["area"])
-        self.assertEqual([i["orig_id"] for i in area["itmes"]], ["i3", "i2"])
-        self.assertEqual((area["img_count"], area["next_after"]), (3, 2))
-        self.assertEqual(
-            self.d.get_images(self.c, 1, area["next_after"])[0]["orig_id"], "i1"
-        )
+        area = dashboard_service.get_dashboard(self.did).area
+        drone = next(d for d in cctv_service.get_cctvs().drones if d.drone_id == self.did)
+        self.assertEqual(area, drone.area)
+        self.assertEqual([i.orig_id for i in area.items], ["i3", "i2"])
+        self.assertEqual((area.img_count, area.next_after), (3, 2))
+        page = CCTVDAO.select_images(self.c, 1, after=area.next_after)
+        self.assertEqual([r["orig_id"] for r in page], ["i1"])
         self.db.executemany(
-            "INSERT INTO drone(drone_id) VALUES(?)",
-            [(str(i).zfill(16),) for i in range(5)],
+            "INSERT INTO drone(drone_id,drone_name) VALUES(?,?)",
+            [(str(i).zfill(16), "A") for i in range(5)],
         )
-        self.assertEqual(len(cctv_dao.get_cctvs(self.c, limit=99)["drones"]), 4)
+        self.assertEqual([d.drone_id for d in cctv_service.get_cctvs().drones],
+                         [str(i).zfill(16) for i in range(4)])
+        self.assertEqual(len(self.d.get_all(self.c)), 7)
+        self.assertEqual(dashboard_service.get_dashboard(self.did).area, area)
+
+    def test_change_area_model(self):
+        with self.assertRaises(ValidationError):
+            drone_dao.change_areas_model(self.c, self.did, {"area_id": 0})
+        model = drone_dao.change_areas_model(self.c, self.did, {"area_id": 2})
+        self.assertEqual(model.area.area_id, 2)
+        self.assertEqual(model.area.items, [])
+        self.c.commit.assert_not_called()
 
     def test_base_area(self):
         item = zones.insert(self.c, "신규", area_id=3, area_info="위치1")
@@ -471,9 +489,10 @@ class Cases(unittest.TestCase):
         self.assertEqual(users.approve_account(self.c, "a"), 1)
 
     def test_service_usage(self):
-        self.assertEqual(drone_dao.get_usage_counts(self.c), {"active": 1, "idle": 1})
+        usage = UsageResponse.model_validate(dashboard_service.get_active_count())
+        self.assertEqual((usage.active, usage.idle, usage.total), (1, 1, 2))
         self.db.execute("UPDATE drone SET del_yn='Y'")
-        self.assertEqual(drone_dao.get_usage_counts(self.c), {"active": 0, "idle": 0})
+        self.assertEqual(dashboard_service.get_active_count(), {"active": 0, "idle": 0, "total": 0})
 
     def test_member_grade(self):
         users.do_save(
