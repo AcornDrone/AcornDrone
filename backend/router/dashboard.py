@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Drone not found"}},
             openapi_extra={"x-requirement_ids": "user_dashboard_01"})
-async def get_dashboard(drone_id: str):
+def get_dashboard(drone_id: str):
     return dashboard_service.get_dashboard(drone_id)
 
 # 시간별 탐지 상세 그래프
@@ -33,12 +33,12 @@ async def get_dashboard(drone_id: str):
             responses={404: {"model":DashboardErrorResponse,
                              "description": "Graph not found"}},
             openapi_extra={"x-requirement_ids": "user_dashboard_03"})
-async def get_graph(drone_id: str):
+def get_graph(drone_id: str):
     return dashboard_service.get_graph(drone_id)
 
 # 기체 사용 현황
 @router.get("/usage", operation_id="API-06", summary="기체 사용 현황", 
             status_code=status.HTTP_200_OK, response_model=UsageResponse,
             openapi_extra={"x-requirement_ids": "user_dashboard_04"})
-async def get_active_count():
+def get_active_count():
     return dashboard_service.get_active_count()
