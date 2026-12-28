@@ -85,6 +85,7 @@ WHERE d.del_yn = 'N' AND d.drone_id = :drone_id;
 
 -- API-04,07 이미지 페이지 (첫 페이지 after_seq=0, last_seq=2)
 SELECT *
+<<<<<<< HEAD
 FROM (
     SELECT ROW_NUMBER() OVER (ORDER BY i.cap_dt DESC, i.orig_id DESC) AS seq,
            i.orig_id, i.orig_path AS original_url, i.clean_path AS restored_url,
@@ -121,3 +122,22 @@ SELECT COUNT(CASE WHEN status IN (1, 2) THEN 1 END) AS active,
        COUNT(*) AS total
 FROM drone
 WHERE del_yn = 'N';
+=======
+   FROM (
+         SELECT ROW_NUMBER() OVER (
+                     ORDER BY i.cap_dt DESC, i.orig_id DESC
+               ) AS seq,
+               i.orig_id,
+               i.orig_path  AS original_url,
+               i.clean_path AS restored_url,
+               i.det_path   AS detected_url,
+               COUNT(*) OVER () AS img_count
+            FROM image i
+         WHERE i.area_id = :area_id
+         )
+   WHERE seq <= 2
+   ORDER BY seq;
+
+
+SELECT * FROM area
+>>>>>>> jihoon
