@@ -72,17 +72,20 @@ WHERE d.del_yn = 'N'
 ORDER BY d.drone_name;
 
 SELECT *
-              FROM (
-                    SELECT ROW_NUMBER() OVER (
-                               ORDER BY i.cap_dt DESC, i.orig_id DESC
-                           ) AS seq,
-                           i.orig_id,
-                           i.orig_path  AS original_url,
-                           i.clean_path AS restored_url,
-                           i.det_path   AS detected_url,
-                           COUNT(*) OVER () AS img_count
-                      FROM image i
-                     WHERE i.area_id = :area_id
-                   )
-             WHERE seq <= 2
-             ORDER BY seq;
+   FROM (
+         SELECT ROW_NUMBER() OVER (
+                     ORDER BY i.cap_dt DESC, i.orig_id DESC
+               ) AS seq,
+               i.orig_id,
+               i.orig_path  AS original_url,
+               i.clean_path AS restored_url,
+               i.det_path   AS detected_url,
+               COUNT(*) OVER () AS img_count
+            FROM image i
+         WHERE i.area_id = :area_id
+         )
+   WHERE seq <= 2
+   ORDER BY seq;
+
+
+SELECT * FROM area

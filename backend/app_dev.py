@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
 # from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
-from router import auth, dashboard, cctv
+from router import auth, dashboard, cctv, drones
 # popup, db, ai
 from core.database import DBConnection
 
@@ -40,6 +40,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(cctv.router)
+app.include_router(drones.router)
 
 # app.include_router(reports.router)
 # app.include_router(notices.router)
