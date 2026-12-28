@@ -4,7 +4,7 @@ from ai.test.test_unet import load_model, restore_img
 from torchvision.transforms.functional import to_pil_image
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-MODEL_DIR = BASE_DIR / "ai" / "model_best.pth"
+MODEL_DIR = BASE_DIR / "ai" / "unet_best.pth"
 
 model = None
 device = None

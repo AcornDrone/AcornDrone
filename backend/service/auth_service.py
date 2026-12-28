@@ -43,17 +43,14 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
 
             # 비밀번호를 검사하기 전 잠긴 계정 여부 확인
             if user["account_lock"] == "Y":
-                return error_response(423, "계정이 잠겨 있습니다.")
+                return error_response(423, "잠긴 계정입니다. 관리자에게 문의하세요.")
 
             password = data.password.get_secret_value()
             if not verify_password(password, user["password"]):
                 # 비밀번호 실패 횟수 기록 및 잠금 기준 확인
                 login_fail_cnt = user["login_fail_cnt"] + 1
                 account_lock = "Y" if login_fail_cnt >= settings.LOGIN_MAX_FAIL else "N"
-                if (
-                    auth_dao.do_update(member_no, login_fail_cnt, account_lock, conn)
-                    != 1
-                ):
+                if (auth_dao.do_update(member_no, login_fail_cnt, account_lock, conn)!= 1):
                     return error_response(503, "로그인 상태 저장에 실패했습니다.")
 
                 if account_lock == "N":
@@ -66,7 +63,7 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
                     for jti, (owner, _) in list(_sessions.items()):
                         if owner == member_no:
                             del _sessions[jti]
-                return error_response(423, "계정이 잠겨 있습니다.")
+                return error_response(423, "잠긴 계정입니다. 관리자에게 문의하세요.")
 
             # 비밀번호 일치 후 관리자 승인 여부 확인
             if user["approve_account"] != "Y":
@@ -187,21 +184,15 @@ def _new_user(data: RegistRequest):
         "member_no": data.member_no,
         "password": hash_password(data.password.get_secret_value()),
         "name": data.name,
-        "gender": data.gender,
         "unit_name": data.unit_name,
         "rank": data.rank,
-        "birth_dt": data.birth_dt,
-        "grade": "USER",
-        "reg_dt": datetime.now(),
-        "approve_account": "N",
-        "login_fail_cnt": 0,
-        "account_lock": "N",
-        "death_dt": None,
+        "gender": data.gender,
+        "birth_dt": data.birth_dt
     }
 
 
 def error_response(code: int, message: str) -> JSONResponse:
     """인증 API 오류 응답 생성"""
-    body = AuthErrorResponse(message=message)
+    body = AuthErrorResponse(detail=message)
     headers = {"WWW-Authenticate": "Bearer"} if code == 401 else {}
     return JSONResponse(status_code=code, content=body.model_dump(), headers=headers)
