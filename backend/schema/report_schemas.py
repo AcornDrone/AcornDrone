@@ -4,7 +4,10 @@ from datetime import datetime
 
 
 class ReportDetail(BaseModel):
-    title: str = Field(max_length=20, description="제목")
+    board_id: int = Field(ge=1, le=10**10-1, description="게시글 번호")    
+    drone_id: str = Field(min_length=1, max_length=32, description="대상 기체 ID")    
+    drone_name: str | None = Field(max_length=50)
+    title: str = Field(max_length=200, description="제목")
     content: str = Field(max_length=4000, pattern=r"\S", description="내용")
     member_no: str = Field(min_length=1, max_length=11, pattern=r"\S", description="군번")
     reg_dt: datetime = Field(description="작성일시")
@@ -12,9 +15,9 @@ class ReportDetail(BaseModel):
     
 # 상세 조회
 class ReportSummary(BaseModel):
-    board_type: str = Field(description="상황보고, 공지, FAQ 등")
     board_id: int = Field(ge=1, le=10**10-1, description="게시글 번호")    
     title: str = Field(max_length=200, description="제목")
+    drone_id: str = Field(min_length=1, max_length=32, description="대상 기체 ID")    
     member_no: str = Field(min_length=1, max_length=11, pattern=r"\S", description="군번")
     reg_dt: datetime = Field(description="작성일시")
 
@@ -29,9 +32,9 @@ class ReportResponse(BaseModel):
 # 작전상황 보고 등록과 수정을 이 request/response로 공유해도 되는지
 # board_type을 dao에서만 쓰고 여기는 쓰지 않을건지
 class CreateReportRequest(BaseModel):
-    title: str = Field(max_length=20, description="제목")
-    drone_id: str = Field(max_length=32, description="대상 기체 ID")
-    content: str = Field(max_length=200, description="내용")
+    title: str = Field(max_length=200, description="제목")
+    drone_id: str = Field(min_length=1, max_length=32, description="대상 기체 ID")
+    content: str = Field(max_length=4000, description="내용")
 
 class CreateReportResponse(BaseModel):
     success: bool
@@ -39,9 +42,9 @@ class CreateReportResponse(BaseModel):
     
 # 수정    
 class UpdateReportRequest(BaseModel):
-    title: str = Field(max_length=20, description="제목")
-    drone_id: str = Field(max_length=32, description="대상 기체 ID")
-    content: str = Field(max_length=200, description="내용")
+    title: str = Field(max_length=200, description="제목")
+    drone_id: str = Field(min_length=1, max_length=32, description="대상 기체 ID")
+    content: str = Field(max_length=4000, description="내용")
 
 class UpdateReportResponse(BaseModel):
     success: bool
