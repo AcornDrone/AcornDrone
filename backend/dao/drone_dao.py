@@ -6,7 +6,7 @@ from uuid import uuid4
 from schema.cctv_schemas import DroneSummary
 
 from . import dashboard_dao, execute, has_column, one, query, require
-from .cctv_dao import CCTVDAO2, drone_summary
+from .cctv_dao import CCTVDAO, drone_summary
 
 if TYPE_CHECKING:
     from schema.drone_schemas import ChangeAreaRequest
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 KST = dashboard_dao.KST
 
 
-class DroneDAO(CCTVDAO2):
+class DroneDAO(CCTVDAO):
     def get_all(self, conn):
         return query(conn, self._sql(conn) + " ORDER BY d.drone_id")
 

@@ -4,62 +4,54 @@ from schema.cctv_schemas import *
 from fastapi import HTTPException
 import oracledb
 
-
-def get_cctvs2() -> CCTVResponse:
-    """CCTV 화면에 표시할 기체 목록 조회"""
-    with DBConnection.get_connection() as conn:
-        cctvs = CCTVDAO.get_cctvs(conn, limit=4)
-
-    # 조회 결과가 없으면 빈 기체 목록 반환
-    if cctvs is None:
-        return CCTVResponse(drones=[])
-
-    return cctvs
-
-
+import oracledb
+from fastapi import HTTPException
 
 def get_cctvs() -> CCTVResponse:
-    try:
-        with DBConnection.get_connection() as conn:
-            response = get_cctv_response(conn, 4)
-    except oracledb.Error as exc:
-        raise HTTPException(status_code=503, detail="CCTV 데이터를 조회할 DB가 준비되지 않았습니다.") from exc
-
-    if response is None:
+    drones = []
+    if drones is None:
         return CCTVResponse(drones=[])
-
-    return response
-
-def _get_drone() -> DroneSummary:
     
-    
+    return CCTVResponse(drones=[])
+
+def _build_drone(conn, drone) -> DroneSummary:
+    area = None
+    if drone["area_id"] is not None:
+        area = _build_area(conn, drone)
+
     return DroneSummary(
-        drone_id=None,
-        drone_name=None,
-        area=None,
-        status=None
+        drone_id=drone["drone_id"],
+        drone_name=drone["drone_name"],
+        area=area,
+        status=drone["status"],
     )
+
     
-def _build_area() -> AreaSummary:
-    images=[]
+def _build_area(conn, drone) -> AreaSummary:
+    rows = CCTVDAO.select_images(conn, drone["area_id"])
     
-    images.append(_build_image())
+    img_count = 0
+    next_after = None
+    
+    if rows:
+        img_count = rows[0]["img_count"]
+        last_seq = rows[-1]["seq"]
+        if last_seq < img_count:
+            next_after = last_seq
     
     return AreaSummary(
-        area_id=None,
-        area_name=None,
-        img_count=None,        
-        items=[],
-        next_after=None
+        area_id=drone["area_id"],
+        area_name=drone["area_name"],
+        img_count=img_count,
+        items=[_build_image(row) for row in rows],
+        next_after=next_after
     )
     
-def _build_image() -> CCTVImage:
-    
-    
+def _build_image(row) -> CCTVImage:
     return CCTVImage(
-        area_seq=None,
-        orig_id=None,
-        original_url=None,
-        restored_url=None,
-        detected_url=None
+        seq=row["seq"],
+        orig_id=row["orig_id"],
+        original_url=row["original_url"],
+        restored_url=row["restored_url"],
+        detected_url=row["detected_url"],
     )

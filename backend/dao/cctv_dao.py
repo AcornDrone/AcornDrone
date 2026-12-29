@@ -1,7 +1,4 @@
 """API-04,07,08. 촬영 시각 내림차순으로 첫 두 장과 다음 조회 위치를 제공한다."""
-
-# from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
-
 from . import has_column, query
 
 
@@ -134,7 +131,7 @@ class CCTVDAO2:
 
 
 
-from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
+from schema.cctv_schemas import CCTVImage
 
 def get_area_images(conn, area_id: int, after: int = 0, limit: int = 10) -> list[CCTVImage]:
     rows = CCTVDAO().get_images(conn, area_id, after, limit)
@@ -196,20 +193,43 @@ def _area_model(area: dict | None) -> AreaSummary | None:
 def _screens_for_response(conn, limit):
     if type(limit) is not int or limit < 1:
         raise ValueError("limit은 양의 정수여야 합니다.")
-    return CCTVDAO2().get_drones(conn)[: min(limit, 4)]
+    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
 
 class CCTVDAO:
+    @staticmethod
+    def select_images(conn, area_id):
+        sql = """
+        SELECT *
+        FROM (
+            SELECT ROW_NUMBER() OVER (
+                        ORDER BY i.cap_dt DESC, i.orig_id DESC
+                    ) AS seq,
+                    i.orig_id,
+                    i.orig_path  AS original_url,
+                    i.clean_path AS restored_url,
+                    i.det_path   AS detected_url,
+                    i.cap_dt,
+                    COUNT(*) OVER () AS img_count
+                FROM image i
+                WHERE i.area_id = :area_id
+            )
+        WHERE seq <= 2
+        ORDER BY seq
+        """
+        return query(conn, sql, {"area_id": area_id})
     
-    def select_image():
-        pass
-    
-    def select_area():
-        pass 
-    
-    def select_drone():
-        pass
-    
-    def retrive_cctvs():
-        
-        drones=[]
-        return drones
+    @staticmethod
+    def select_drones(conn):
+        """CCTV에 배치할 전체 드론과 배치된 작전지 조회"""
+        sql = """
+            SELECT d.drone_id, d.drone_name, d.status,
+                   a.area_id, c.area_name
+            FROM drone d
+            LEFT JOIN area a
+            ON a.drone_id = d.drone_id AND a.del_yn = 'N'
+            LEFT JOIN area_code c
+            ON c.area_id = a.area_id
+            WHERE d.del_yn = 'N'
+            ORDER BY d.drone_name
+        """
+        return query(conn, sql)

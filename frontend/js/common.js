@@ -16,6 +16,10 @@ async function requestApi(path, method, { body, headers } = {}) {
     }
   }
 
+  const token = sessionStorage.getItem("access_token");
+  if (token && !requestHeaders.has("Authorization")) {
+    requestHeaders.set("Authorization", `Bearer ${token}`);}
+
   const options = { method: requestMethod, headers: requestHeaders };
   if (body !== undefined) {
     if (requestMethod === "GET" || requestMethod === "HEAD") {
