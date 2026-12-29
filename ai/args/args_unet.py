@@ -42,11 +42,11 @@ def main_args():
     # parser.add_argument("--momentum",        type=float, default=0.9,           help="SGD Momentum")
     # parser.add_argument("--wd",              type=float, default=1e-4,          help="Weight Decay")
     
-    # python -m ai.train.train_unet --run_name total_alpha1 -workers 2 -b 8 --epoch 50 --alpha 0.1 --colab
-    # python -m ai.train.train_unet --run_name total_alpha05 -workers 2 -b 8 --epoch 50 --alpha 0.05 --colab
-    # python -m ai.train.train_unet --run_name total_alpha01 -workers 2 -b 8 --epoch 50 --alpha 0.01 --colab
-    # python -m ai.train.train_unet --run_name total_alpha005 -workers 2 -b 8 --epoch 50 --alpha 0.005 --colab
-    # python -m ai.train.train_unet --run_name total_alpha001 -workers 2 -b 8 --epoch 50 --alpha 0.001 --colab
+    # python -m ai.train.train_unet --run_name total_alpha1 --workers 2 -b 8 --epochs 50 --alpha 0.1 --colab
+    # python -m ai.train.train_unet --run_name total_alpha05 --workers 2 -b 8 --epochs 50 --alpha 0.05 --colab
+    # python -m ai.train.train_unet --run_name total_alpha01 --workers 2 -b 8 --epochs 50 --alpha 0.01 --colab
+    # python -m ai.train.train_unet --run_name total_alpha005 --workers 2 -b 8 --epochs 50 --alpha 0.005 --colab
+    # python -m ai.train.train_unet --run_name total_alpha001 --workers 2 -b 8 --epochs 50 --alpha 0.001 --colab
     
     
     return parser
