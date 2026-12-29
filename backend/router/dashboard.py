@@ -1,6 +1,9 @@
 # 대시보드 컨트롤러
 
-from fastapi import APIRouter, Depends, status
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.templating import Jinja2Templates
 from typing import Annotated
 
 from router.deps import require_login
@@ -17,6 +20,10 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"],
                    dependencies=[Depends(require_login)],
                    responses={401: {"model": DashboardErrorResponse,
                                     "description": "인증 실패"}})
+
+# 화면(html)용 라우터: 데이터 API와 달리 주소 앞에 /api가 붙지 않는다
+page_router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[2] / "frontend")
 
 # 메인 화면 조회
 @router.get("/main/{drone_id}", operation_id="API-04", summary="메인 화면 조회",
@@ -42,3 +49,9 @@ def get_graph(drone_id: str):
             openapi_extra={"x-requirement_ids": "user_dashboard_04"})
 def get_active_count():
     return dashboard_service.get_active_count()
+
+
+# 대시보드 화면(html). 주소창으로 열 때는 토큰이 없으므로 로그인 확인을 걸지 않는다
+@page_router.get("/dashboard")
+def dashboard_page(request: Request):
+    return templates.TemplateResponse(request=request, name="dashboard.html")

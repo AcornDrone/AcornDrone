@@ -30,7 +30,8 @@ loginTab.addEventListener("click", () => showAuthView(true));
 signupTab.addEventListener("click", () => showAuthView(false));
 
 previewLoginButton.addEventListener("click", () => {
-  window.location.href = "dashboard.html";
+  window.location.href = "/dashboard";
+  // window.location.href = "dashboard.html";
 });
 
 // 생년월일 입력을 YYYY.MM.DD 형식으로 변환
@@ -103,6 +104,8 @@ async function submitAuth(event) {
       } catch {
         throw new Error("브라우저에서 로그인 상태를 저장할 수 없습니다.");
       }
+      window.location.href = "/dashboard" // jihoon 추가
+      return;                             // 추가
     } else {
       signupForm.reset();
       showAuthView(true);
