@@ -2,7 +2,8 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 # from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
 from router import auth, dashboard, cctv, drones
@@ -42,6 +43,15 @@ app.include_router(dashboard.router)
 app.include_router(cctv.router)
 app.include_router(drones.router)
 
+# 화면(html) 라우터
+app.include_router(auth.page_router)
+app.include_router(dashboard.page_router)
+app.include_router(cctv.page_router)
+
+# html이 불러 쓰는 css, js 폴더
+app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
+app.mount("/js", StaticFiles(directory=FRONT_DIR / "js"), name="js")
+
 # app.include_router(reports.router)
 # app.include_router(notices.router)
 # app.include_router(faqs.router)
@@ -55,8 +65,7 @@ app.include_router(drones.router)
 @app.get("/", include_in_schema=False)
 def root():
     logger.info("Root endpoint called")
-    # return {"front": str(FRONT_DIR / "drone_ex.html")}
-    return FileResponse(FRONT_DIR / "drone_v0.1.0.html", media_type="text/html")
+    return RedirectResponse("/login")
 
 @app.get("/health", tags=["System"])
 def health():
