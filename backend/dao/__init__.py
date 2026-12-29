@@ -9,10 +9,14 @@ def set_rowfactory(cursor):
     keys = [col[0].lower() for col in cursor.description]
 
     def convert(*row):
-        return {
-            k: v.read() if isinstance(v, oracledb.LOB) else v
-            for k, v in zip(keys, row, strict=True)
-        }
+        result = {}
+        for k, v in zip(keys, row, strict=True):
+            if isinstance(v, oracledb.LOB):
+                v = v.read()
+            elif isinstance(v, bytes):   # RAW → 32자 글자
+                v = v.hex()
+            result[k] = v
+        return result
 
     cursor.rowfactory = convert
 
