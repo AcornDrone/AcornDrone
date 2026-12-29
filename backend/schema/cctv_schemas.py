@@ -14,7 +14,7 @@ class AreaSummary(BaseModel):
     area_id: int = Field(ge=1, le=999)
     area_name: str = Field(max_length=50)
     img_count: int = Field(ge=0)
-    itmes: list[CCTVImage]
+    items: list[CCTVImage]
     next_after: int | None=None
     
 # 드론 이름 및 상태

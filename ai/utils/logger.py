@@ -1,9 +1,9 @@
 import logging
 import os
 
-def setup_logger(save_path):
+def setup_logger(save_path, log_name="train.log"):
     os.makedirs(save_path, exist_ok=True)
-    log_path = os.path.join(save_path, "train.log")
+    log_path = os.path.join(save_path, log_name)
     
     logger = logging.getLogger("train")
     logger.setLevel(logging.INFO)
