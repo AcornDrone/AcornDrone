@@ -4,14 +4,14 @@ from typing import Literal
 # Image 1장에 대한 pairs
 class CCTVImage(BaseModel):
     seq: int = Field(ge=1)
-    orig_id: str = Field(max_length=8)
+    orig_id: str 
     original_url: str
     restored_url: str | None
     detected_url: str | None=None
     
 # 작전지
 class AreaSummary(BaseModel):
-    area_id: int = Field(ge=1, le=999)
+    area_id: int = Field(ge=0, le=999)
     area_name: str = Field(max_length=50)
     img_count: int = Field(ge=0)
     items: list[CCTVImage]
