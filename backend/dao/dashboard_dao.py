@@ -1,7 +1,12 @@
-"""대시보드 조회 전용. 응답 조립과 시간 변환은 dashboard_service가 담당한다."""
+"""대시보드 조회 전용 DAO (API-04~06).
+
+서비스가 연결을 열고 닫는다. 기본 함수는 dict를 반환하며, *_model 함수는
+팀의 Pydantic 응답 클래스로 검증한다. 기체가 없거나 삭제된 경우 None을
+반환하므로 HTTP 상태 처리는 서비스에서 맡는다.
+"""
 
 from . import one, query
-from .cctv_dao import DRONE_SELECT
+
 
 
 class DashboardDAO:
@@ -15,13 +20,12 @@ class DashboardDAO:
             FROM drone
             WHERE del_yn = 'N'
         """
+        #{'active': 3, 'idle': 1, 'total': 4}
         return one(conn, sql)
-
+    
     @staticmethod
     def select_graph(conn, area_id):
         """최근 이미지 10장의 이미지별, 객체별 탐지 건수 조회"""
-        if area_id is None:
-            return []
         sql = """
             SELECT i.orig_id, i.cap_dt, t.obj_cls, COUNT(t.det_id) AS cnt
             FROM (
@@ -37,7 +41,7 @@ class DashboardDAO:
             ORDER BY i.cap_dt, i.orig_id, t.obj_cls
         """
         return query(conn, sql, {"area_id": area_id})
-
+    
     @staticmethod
     def select_objects(conn):
         """그래프에 표시할 객체 번호와 이름 조회"""
@@ -47,8 +51,27 @@ class DashboardDAO:
             ORDER BY obj_cls
         """
         return query(conn, sql)
-
+    
+    @staticmethod
+    def select_hour(conn):
+        """DB 시계의 현재 시각을 정시로 조회"""
+        return one(conn, "SELECT TRUNC(SYSDATE, 'HH24') AS hour FROM dual")
+        
     @staticmethod
     def select_main_drone(conn, drone_id):
-        """CCTV 목록 제한과 무관하게 요청한 기체 한 대를 조회한다."""
-        return one(conn, DRONE_SELECT + " AND d.drone_id = :drone_id", drone_id=drone_id)
+        """메인 화면에 표시할 드론과 작전지 조회"""
+        sql = """
+            SELECT d.drone_id, d.drone_name, d.status,
+                   a.area_id, c.area_name
+            FROM drone d
+            LEFT JOIN area a
+            ON a.drone_id = d.drone_id AND a.del_yn = 'N'
+            LEFT JOIN area_code c
+            ON c.area_id = a.area_id
+            WHERE d.drone_id = :drone_id AND d.del_yn = 'N'
+            ORDER BY a.area_id
+        """
+        return one(conn, sql, drone_id=drone_id)
+
+
+

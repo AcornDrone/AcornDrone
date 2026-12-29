@@ -5,7 +5,7 @@ from . import execute, one, page_query
 
 class ReportDAO:
     # board 테이블에서 보고, 공지, FAQ를 구분하는 값
-    BOARD_TYPE = "report"
+    BOARD_TYPE = "작전 상황 보고"
 
     @staticmethod
     def create_report(conn, member_no, title, drone_id, content):
