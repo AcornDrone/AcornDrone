@@ -19,7 +19,7 @@ class DroneDAO:
         """새 작전지에 드론 넣기"""
         sql = """
             UPDATE area
-            SET drone_id = :drone_id
+            SET drone_id = HAXTORAW(:drone_id)
             WHERE area_id = :area_id
               AND drone_id IS NULL
               AND del_yn = 'N'
@@ -32,7 +32,7 @@ class DroneDAO:
         sql = """
             UPDATE area
             SET drone_id = NULL
-            WHERE drone_id = :drone_id
+            WHERE drone_id = HAXTORAW(:drone_id)
         """
         
         return execute(conn, sql, drone_id=drone_id)

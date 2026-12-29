@@ -12,7 +12,7 @@ class ReportDAO:
         """보고서 등록. 넣은 행 수를 돌려준다"""
         sql = """
             INSERT INTO board (member_no, board_type, title, drone_id, content)
-            VALUES (:member_no, :board_type, :title, :drone_id, :content)
+            VALUES (:member_no, :board_type, :title, HAXTORAW(:drone_id), :content)
         """
         return execute(
             conn,
@@ -62,7 +62,7 @@ class ReportDAO:
         sql = """
             UPDATE board
             SET title = :title,
-                drone_id = :drone_id,
+                drone_id = HAXTORAW(:drone_id),
                 content = :content,
                 mod_dt = SYSDATE
             WHERE board_id = :report_id
