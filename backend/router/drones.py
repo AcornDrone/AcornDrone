@@ -16,4 +16,4 @@ router = APIRouter(prefix="/api/drones", tags=["drones"], dependencies=[Depends(
               status_code=status.HTTP_200_OK, response_model=DroneSummary,
               responses={404: {"description": "기체 또는 작전지 없음"}})
 async def change_area(drone_id: str, request: ChangeAreaRequest):
-    return drone_service.change_areas(drone_id, request.area_id)
+    return drone_service.change_areas(drone_id, request)

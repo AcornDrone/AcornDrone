@@ -2,6 +2,7 @@ const loginTab = document.getElementById("auth-tab-login");
 const signupTab = document.getElementById("auth-tab-signup");
 const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
+const previewLoginButton = document.getElementById("preview-login-btn");
 const birthInput = document.getElementById("signup-birthdate");
 const statusMessage = document.getElementById("auth-status");
 
@@ -27,6 +28,10 @@ loginTab.addEventListener("click", () => showAuthView(true));
 
 // 회원가입 탭 클릭 시 회원가입 폼 표시
 signupTab.addEventListener("click", () => showAuthView(false));
+
+previewLoginButton.addEventListener("click", () => {
+  window.location.href = "dashboard.html";
+});
 
 // 생년월일 입력을 YYYY.MM.DD 형식으로 변환
 birthInput.addEventListener("input", () => {
