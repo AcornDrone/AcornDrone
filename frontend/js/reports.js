@@ -198,16 +198,6 @@ async function showReportDetail(reportId) {
     return;
   }
 
-  // API-11: 목록에는 내용이 없으므로 글 하나를 따로 가져온다
-  let detail;
-  try {
-    detail = await requestApi(`/api/reports/${reportId}`, "GET");
-  } catch (error) {
-    showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
-    return;
-  }
-  showStatus("");
-
   revokeAttachmentUrls();
   selectedReportId = report.id;
   selectedReportDetail = report;

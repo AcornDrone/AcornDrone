@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 # from router import auth, dashboard, mypage, admin, super_admin
 
-from router import auth, dashboard, cctv, drones, reports, notices, faqs
+from router import auth, dashboard, cctv, drones, reports, notices, faqs, admin
 # popup, db, ai
 from core.database import DBConnection
 
@@ -51,6 +51,7 @@ app.include_router(cctv.page_router)
 app.include_router(reports.page_router)
 app.include_router(notices.page_router)
 app.include_router(faqs.page_router)
+app.include_router(faqs.admin_router)
 
 # html이 불러 쓰는 css, js 폴더
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
@@ -60,7 +61,7 @@ app.include_router(reports.router)
 app.include_router(notices.router)
 app.include_router(faqs.router)
 # app.include_router(mypage.router)
-# app.include_router(admin.router)
+app.include_router(admin.router)
 # app.include_router(super_admin.router)
 
 
