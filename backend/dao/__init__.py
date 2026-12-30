@@ -21,9 +21,30 @@ def set_rowfactory(cursor):
     cursor.rowfactory = convert
 
 
+_RAW_PARAM_NAMES = frozenset({"did", "drone_id"})
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
+def _normalize_params(conn, params):
+    if not params or not isinstance(conn, oracledb.Connection):
+        return params or {}
+    normalized = {}
+    for key, value in params.items():
+        if (
+            key in _RAW_PARAM_NAMES
+            and isinstance(value, str)
+            and len(value) == 32
+            and all(ch in _HEX_CHARS for ch in value)
+        ):
+            normalized[key] = value.upper()
+        else:
+            normalized[key] = value
+    return normalized
+
+
 def query(conn, sql, params=None, *, single=False):
     with conn.cursor() as cur:
-        cur.execute(sql, params or {})
+        cur.execute(sql, _normalize_params(conn, params))
         set_rowfactory(cur)
         return cur.fetchone() if single else cur.fetchall()
 
@@ -34,7 +55,7 @@ def one(conn, sql, **params):
 
 def execute(conn, sql, **params):
     with conn.cursor() as cur:
-        cur.execute(sql, params)
+        cur.execute(sql, _normalize_params(conn, params))
         return cur.rowcount
 
 

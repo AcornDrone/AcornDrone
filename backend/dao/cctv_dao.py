@@ -1,8 +1,10 @@
 """API-04,07,08. 촬영 시각 내림차순으로 첫 두 장과 다음 조회 위치를 제공한다."""
+from schema.cctv_schemas import AreaSummary, CCTVImage, CCTVResponse, DroneSummary
+
 from . import has_column, query
 
 
-class CCTVDAO2:
+class CCTVDAO:
     def _sql(self, conn, *, detailed=False):
         telemetry = (
             "d.battery,d.altitude"
@@ -50,18 +52,16 @@ class CCTVDAO2:
                 row["drone"]["status"] = row.pop("status_name")
                 row["area"] = None
                 if row["area_id"] is not None:
-                    frames = []
                     row["area"] = {
                         "area_id": row["area_id"],
                         "area_name": row["sector"],
                         "img_count": row["img_count"] or 0,
-                        "items": frames,
-                        "itmes": frames,
+                        "items": [],
                         "next_after": None,
                     }
             if seq is not None:
                 area = screens[did]["area"]
-                area["itmes"].append(
+                area["items"].append(
                     {
                         "seq": seq,
                         "orig_id": row["orig_id"],
@@ -129,73 +129,6 @@ class CCTVDAO2:
             )
         return {"slots": slots}
 
-
-
-from schema.cctv_schemas import CCTVImage
-
-def get_area_images(conn, area_id: int, after: int = 0, limit: int = 10) -> list[CCTVImage]:
-    rows = CCTVDAO().get_images(conn, area_id, after, limit)
-    return [model_validate(row) for row in rows]
-
-
-def get_drones(conn, limit: int = 4) -> list[DroneSummary]:
-    """서비스가 순회할 드론 목록. 중첩 객체와 원본 식별자를 검증한다."""
-    return [
-        DroneSummary(
-            drone_id=row["drone_id"],
-            drone_name=row["drone_name"],
-            area=_area_model(row["area"]),
-            status=row["status"],
-        )
-        for row in _screens_for_response(conn, limit)
-    ]
-
-
-def get_cctv_response(conn, limit: int = 4) -> CCTVResponse:
-    """cctv_service.get_cctvs의 단일 응답."""
-    return CCTVResponse(drones=get_drones(conn, limit))
-
-
-def get_cctv_responses(conn, limit: int = 4) -> list[CCTVResponse]:
-    """router/cctv.py의 목록 응답. 화면 하나에 최대 4대."""
-    return [get_cctv_response(conn, limit)]
-
-def get_cctvs(self, conn, limit=4):
-        """기존 호출용. DB 식별자는 원문을 유지한다."""
-        return {"drones": [self.drone_summary(row) for row in self._screens_for_response(conn, limit)]}
-
-def drone_summary(self, row):
-    return {
-        "drone_id": row["drone_id"],
-        "drone_name": row["drone_name"],
-        "status": row["status"],
-        "area": self.area_summary(row["area"])
-    }
-
-def area_summary(self, area):
-    """기존 서비스용 사전 형식."""
-    model = self._area_model(area)
-    return None if model is None else model.model_dump()
-
-def _area_model(area: dict | None) -> AreaSummary | None:
-    if area is None:
-        return None
-    
-    images = [CCTVImage.model_validate(frame) for frame in area["itmes"]]
-    return AreaSummary(
-        area_id=area["area_id"],
-        area_name=area["area_name"],
-        img_count=area["img_count"],
-        itmes=images,
-        next_after=area["next_after"],
-    )
-    
-def _screens_for_response(conn, limit):
-    if type(limit) is not int or limit < 1:
-        raise ValueError("limit은 양의 정수여야 합니다.")
-    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
-
-class CCTVDAO:
     @staticmethod
     def select_images(conn, area_id):
         sql = """
@@ -217,7 +150,7 @@ class CCTVDAO:
         ORDER BY seq
         """
         return query(conn, sql, {"area_id": area_id})
-    
+
     @staticmethod
     def select_drones(conn):
         """CCTV에 배치할 전체 드론과 배치된 작전지 조회"""
@@ -233,3 +166,74 @@ class CCTVDAO:
             ORDER BY d.drone_name
         """
         return query(conn, sql)
+
+
+# 기존 import 호환 별칭
+CCTVDAO2 = CCTVDAO
+
+
+def get_area_images(conn, area_id: int, after: int = 0, limit: int = 10) -> list[CCTVImage]:
+    rows = CCTVDAO().get_images(conn, area_id, after, limit)
+    return [CCTVImage.model_validate(row) for row in rows]
+
+
+def _screens_for_response(conn, limit: int):
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit은 양의 정수여야 합니다.")
+    return CCTVDAO().get_drones(conn)[: min(limit, 4)]
+
+
+def _area_model(area: dict | None) -> AreaSummary | None:
+    if area is None:
+        return None
+    images = [CCTVImage.model_validate(frame) for frame in area["items"]]
+    return AreaSummary(
+        area_id=area["area_id"],
+        area_name=area["area_name"],
+        img_count=area["img_count"],
+        items=images,
+        next_after=area["next_after"],
+    )
+
+
+def area_summary(area: dict | None) -> dict | None:
+    """기존 서비스용 사전 형식."""
+    model = _area_model(area)
+    return None if model is None else model.model_dump()
+
+
+def drone_summary(row: dict) -> dict:
+    return {
+        "drone_id": row["drone_id"],
+        "drone_name": row["drone_name"],
+        "status": row["status"],
+        "area": area_summary(row["area"]),
+    }
+
+
+def get_drones(conn, limit: int = 4) -> list[DroneSummary]:
+    """서비스가 순회할 드론 목록. 중첩 객체와 원본 식별자를 검증한다."""
+    return [
+        DroneSummary(
+            drone_id=row["drone_id"],
+            drone_name=row["drone_name"],
+            area=_area_model(row["area"]),
+            status=row["status"],
+        )
+        for row in _screens_for_response(conn, limit)
+    ]
+
+
+def get_cctvs(conn, limit: int = 4) -> dict:
+    """기존 호출용. DB 식별자는 원문을 유지한다."""
+    return {"drones": [drone_summary(row) for row in _screens_for_response(conn, limit)]}
+
+
+def get_cctv_response(conn, limit: int = 4) -> CCTVResponse:
+    """cctv_service.get_cctvs의 단일 응답."""
+    return CCTVResponse(drones=get_drones(conn, limit))
+
+
+def get_cctv_responses(conn, limit: int = 4) -> list[CCTVResponse]:
+    """router/cctv.py의 목록 응답. 화면 하나에 최대 4대."""
+    return [get_cctv_response(conn, limit)]

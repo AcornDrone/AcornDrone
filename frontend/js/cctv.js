@@ -39,9 +39,27 @@ let nativeFullscreenActive = false;
 let currentPage = 1;
 
 function getStatusLabel(camera) {
-  if (camera.status === "online") return "통신 중";
-  if (camera.status === "offline") return "오프라인";
+  if (camera.statusCode === 0) return "미사용";
+  if (camera.statusCode === 1) return "사용중";
+  if (camera.statusCode === 2) return "복귀중";
+  if (camera.status === "online") return "사용중";
+  if (camera.status === "offline") return "미사용";
   return "미할당";
+}
+
+function getStatusBadgeClass(camera) {
+  if (camera.statusCode === 2) {
+    return "badge text-bg-warning bg-opacity-25 text-warning border border-warning-subtle";
+  }
+  if (camera.statusCode === 1 || (camera.statusCode === undefined && camera.status === "online")) {
+    return "badge text-bg-success bg-opacity-25 text-success border border-success-subtle";
+  }
+  return "badge text-bg-secondary bg-opacity-25 text-secondary border border-secondary-subtle";
+}
+
+function getDroneLabel(droneId) {
+  if (!droneId) return "드론 미할당";
+  return availableDrones.find((item) => item.id === droneId)?.name || droneId;
 }
 
 function getSavedCameraAssignments() {
@@ -72,8 +90,11 @@ function createCameraSlots(drones) {
       id: `CAM-${String(index + 1).padStart(2, "0")}`,
       name: "전방 카메라",
       droneId: assignedDrone.id,
-      location: getDroneLocation(assignedDrone.id, assignedDrone.defaultLocation),
+      location: assignedDrone.defaultLocation === "작전지 없음"
+        ? "작전지 없음"
+        : getDroneLocation(assignedDrone.id, assignedDrone.defaultLocation),
       status: assignedDrone.status,
+      statusCode: assignedDrone.statusCode,
       scene: scenes[index % scenes.length],
     };
   });
@@ -95,8 +116,11 @@ function assignCameraDrone(cameraId, droneId) {
   }
 
   camera.droneId = drone.id;
-  camera.location = getDroneLocation(drone.id, drone.defaultLocation);
+  camera.location = drone.defaultLocation === "작전지 없음"
+    ? "작전지 없음"
+    : getDroneLocation(drone.id, drone.defaultLocation);
   camera.status = drone.status;
+  camera.statusCode = drone.statusCode;
   saveCameraAssignments();
   saveSelectedMainDroneId(drone.id, availableDrones);
   currentPage = Math.min(currentPage, Math.max(1, Math.ceil(cameras.length / DRONES_PER_PAGE)));
@@ -116,7 +140,7 @@ function createDroneAssignmentSelect(camera) {
   for (const drone of availableDrones) {
     const option = document.createElement("option");
     option.value = drone.id;
-    option.textContent = `${drone.name || drone.id} · ${drone.id}`;
+    option.textContent = drone.name || drone.id;
     select.append(option);
   }
   select.value = camera.droneId || "";
@@ -137,7 +161,7 @@ function createPreview(camera) {
   const isOnline = camera.status === "online";
   preview.className = `camera-preview ${camera.scene}${isOnline ? "" : " is-offline"}`;
   preview.setAttribute("role", "img");
-  preview.setAttribute("aria-label", `${camera.droneId || "미할당"} ${camera.name} 예시 화면`);
+  preview.setAttribute("aria-label", `${getDroneLabel(camera.droneId)} ${camera.name} 예시 화면`);
 
   const top = document.createElement("div");
   top.className = "camera-preview-top";
@@ -181,15 +205,13 @@ function createCameraCard(camera, enableSingleView = true) {
   } else {
     const drone = document.createElement("p");
     drone.className = "camera-card-drone";
-    drone.textContent = camera.droneId || "드론 미할당";
+    drone.textContent = getDroneLabel(camera.droneId);
     titleGroup.append(drone);
   }
   titleGroup.append(location);
 
   const status = document.createElement("span");
-  status.className = camera.status === "online"
-    ? "badge text-bg-success bg-opacity-25 text-success border border-success-subtle"
-    : "badge text-bg-secondary bg-opacity-25 text-secondary border border-secondary-subtle";
+  status.className = getStatusBadgeClass(camera);
   status.textContent = getStatusLabel(camera);
   header.append(titleGroup, status);
 
@@ -199,7 +221,7 @@ function createCameraCard(camera, enableSingleView = true) {
     previewButton.type = "button";
     previewButton.className = "camera-preview-button";
     previewButton.dataset.cameraId = camera.id;
-    previewButton.setAttribute("aria-label", `${camera.droneId || "미할당"} ${camera.name} 단일 화면 보기`);
+    previewButton.setAttribute("aria-label", `${getDroneLabel(camera.droneId)} ${camera.name} 단일 화면 보기`);
     previewButton.append(preview);
     card.append(header, previewButton);
   } else {
@@ -312,7 +334,7 @@ function createComparePreview(camera, mode) {
   const preview = document.createElement("div");
   preview.className = `camera-preview ${camera.scene} compare-preview compare-preview--${mode}${isOnline ? "" : " is-offline"}`;
   preview.setAttribute("role", "img");
-  preview.setAttribute("aria-label", `${camera.droneId} ${label} 예시 화면`);
+  preview.setAttribute("aria-label", `${getDroneLabel(camera.droneId)} ${label} 예시 화면`);
 
   const top = document.createElement("div");
   top.className = "camera-preview-top";
@@ -337,11 +359,9 @@ function createCompareCard(camera, mode) {
   header.className = "camera-card-header";
   const title = document.createElement("h3");
   title.className = "h6 fw-semibold mb-0";
-  title.textContent = `${camera.droneId} · ${mode === "raw" ? "원본 화면" : "클린 화면"}`;
+  title.textContent = `${getDroneLabel(camera.droneId)} · ${mode === "raw" ? "원본 화면" : "클린 화면"}`;
   const status = document.createElement("span");
-  status.className = camera.status === "online"
-    ? "badge text-bg-success bg-opacity-25 text-success border border-success-subtle"
-    : "badge text-bg-secondary bg-opacity-25 text-secondary border border-secondary-subtle";
+  status.className = getStatusBadgeClass(camera);
   status.textContent = getStatusLabel(camera);
   header.append(title, status);
 
@@ -357,7 +377,7 @@ function populateCompareDroneSelect() {
   for (const droneId of droneIds) {
     const option = document.createElement("option");
     option.value = droneId;
-    option.textContent = droneId;
+    option.textContent = getDroneLabel(droneId);
     compareDroneSelect.append(option);
   }
 
@@ -462,7 +482,7 @@ function initializeSelectors() {
   for (const camera of cameras) {
     const option = document.createElement("option");
     option.value = camera.id;
-    option.textContent = `${camera.droneId || "미할당"} · ${camera.name} (${camera.id})`;
+    option.textContent = `${getDroneLabel(camera.droneId)} · ${camera.name} (${camera.id})`;
     singleCameraSelect.append(option);
   }
 }
@@ -515,14 +535,17 @@ async function loadCctvApiData() {
     const response = await requestApi("/api/cctv", "GET");
     if (!response || !Array.isArray(response.drones)) return;
 
-    const locations = getOperationLocationOptions();
-    availableDrones = response.drones.map((drone, index) => ({
-      id: drone.drone_id,
-      name: drone.drone_name || drone.drone_id,
-      defaultLocation: drone.area?.area_name
-        || getDroneLocation(drone.drone_id, locations[index % locations.length]),
-      status: [1, 2].includes(Number(drone.status)) || drone.status === "ACTIVE" ? "online" : "offline",
-    }));
+    availableDrones = response.drones.map((drone) => {
+      const numericStatus = Number(drone.status);
+      const statusCode = [0, 1, 2].includes(numericStatus) ? numericStatus : undefined;
+      return {
+        id: drone.drone_id,
+        name: drone.drone_name || drone.drone_id,
+        defaultLocation: drone.area?.area_name || "작전지 없음",
+        status: [1, 2].includes(numericStatus) || drone.status === "ACTIVE" ? "online" : "offline",
+        statusCode,
+      };
+    });
     if (availableDrones.some((drone) => typeof drone.id !== "string" || !drone.id)) {
       throw new Error("CCTV 응답에 올바르지 않은 드론 ID가 포함되어 있습니다.");
     }
@@ -533,9 +556,10 @@ async function loadCctvApiData() {
     initializeSelectors();
     renderGrid();
 
-    const onlineCount = availableDrones.filter((drone) => drone.status === "online").length;
-    const offlineCount = availableDrones.filter((drone) => drone.status === "offline").length;
-    summary.textContent = `${availableDrones.length}대 등록 · 연결 ${onlineCount} · 오프라인 ${offlineCount}`;
+    const activeCount = availableDrones.filter((drone) => drone.statusCode === 1).length;
+    const returningCount = availableDrones.filter((drone) => drone.statusCode === 2).length;
+    const idleCount = availableDrones.filter((drone) => drone.statusCode === 0).length;
+    summary.textContent = `${availableDrones.length}대 등록 · 사용중 ${activeCount} · 복귀중 ${returningCount} · 미사용 ${idleCount}`;
   } catch (error) {
     console.warn("CCTV API를 사용할 수 없어 등록된 드론 목록을 표시합니다.", error);
   }

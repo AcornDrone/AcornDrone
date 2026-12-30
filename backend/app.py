@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
+from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin, cctv, drones
 # popup, db, ai
 from core.database import DBConnection
 
@@ -21,7 +21,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONT_DIR = BASE_DIR / "frontend"
 AI_DIR = BASE_DIR / "ai"
 TEST_IMG_DIR = AI_DIR / "test_imgs"
-TEST_IMGS = sorted([path for path in TEST_IMG_DIR.iterdir() if path.is_file() and path.suffix.lower() in (".png", ".jpg", ".jpeg")])
+TEST_IMGS = (
+    sorted(
+        path
+        for path in TEST_IMG_DIR.iterdir()
+        if path.is_file() and path.suffix.lower() in (".png", ".jpg", ".jpeg")
+    )
+    if TEST_IMG_DIR.exists()
+    else []
+)
 
 
 
@@ -54,6 +62,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(cctv.router)
+app.include_router(drones.router)
 
 # app.include_router(reports.router)
 # app.include_router(notices.router)
@@ -68,8 +77,7 @@ app.include_router(cctv.router)
 @app.get("/", include_in_schema=False)
 def root():
     logger.info("Root endpoint called")
-    # return {"front": str(FRONT_DIR / "drone_ex.html")}
-    return FileResponse(FRONT_DIR / "drone_v0_1_1.html", media_type="text/html")
+    return FileResponse(FRONT_DIR / "login.html", media_type="text/html")
 
 @app.get("/health", tags=["System"])
 def health():
@@ -100,7 +108,10 @@ def test_restored_image(idx:int):
         raise HTTPException(status_code=404, detail="원본 이미지가 없습니다.")
     image_path = TEST_IMGS[idx]
     
-    restored_img, weather_label = ai_service.restore_pil(image_path)
+    try:
+        restored_img, weather_label = ai_service.restore_pil(image_path)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     
     buffer = BytesIO()
     restored_img.save(buffer, format="PNG")
@@ -114,9 +125,9 @@ def generate_frames(image_paths):
                 input_img = img.convert("RGB")
             
             start = time.perf_counter()
-            
+
             restored_img, weather_label = ai_service.restore_pil(image_path)
-            
+
             elapsed = time.perf_counter() - start
 
             logger.info(f"처리 시간: {elapsed * 1000:.2f}ms")
@@ -130,11 +141,11 @@ def generate_frames(image_paths):
             buffer = BytesIO()
             combined_img.save(buffer, format="PNG")
             
-            yield(
+            yield (
                 b"--frame\r\n"
-                b"Content-Type: image/jpeg\r\n\r\n"
+                b"Content-Type: image/png\r\n\r\n"
                 + buffer.getvalue()
-                +b"\r\n"
+                + b"\r\n"
             )    
             time.sleep(1)
             
@@ -143,5 +154,7 @@ def generate_frames(image_paths):
 def test_stream():
     if not TEST_IMGS:
         raise HTTPException(status_code=404, detail="이미지를 찾을 수 없습니다.")
-    
+    if ai_service.model is None:
+        raise HTTPException(status_code=503, detail="AI 모델이 로드되지 않았습니다.")
+
     return StreamingResponse(generate_frames(TEST_IMGS), media_type="multipart/x-mixed-replace; boundary=frame")

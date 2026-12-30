@@ -14,9 +14,10 @@
   <link rel="stylesheet" href="css/faq.css" />
   <link rel="stylesheet" href="css/sidebar.css" />
   <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=shared-demo-data-1" defer></script>
   <script src="js/sidebar.js?v=admin-2" defer></script>
-  <script src="js/content-store.js?v=content-admin-1" defer></script>
-  <script src="js/faq.js" defer></script>
+  <script src="js/content-store.js?v=faq-date-1" defer></script>
+  <script src="js/faq.js?v=faq-date-1" defer></script>
 </head>
 <body>
   <div class="faq-shell d-flex flex-column flex-md-row">
@@ -40,14 +41,14 @@
           <section id="faq-list-view" class="card faq-table-card" aria-label="자주 묻는 질문 목록">
             <div class="table-responsive">
               <table class="table table-hover align-middle faq-table mb-0">
-                <thead><tr><th scope="col">번호</th><th scope="col">질문</th><th scope="col">분류</th></tr></thead>
+                <thead><tr><th scope="col">번호</th><th scope="col">질문</th><th scope="col">등록일</th></tr></thead>
                 <tbody id="faq-rows"></tbody>
               </table>
             </div>
           </section>
           <section id="faq-detail-view" class="card faq-detail-panel p-3 p-md-4" aria-labelledby="faq-detail-question" hidden>
-            <span id="faq-detail-category" class="badge text-bg-primary bg-opacity-25 text-info border border-info-subtle align-self-start mb-3"></span>
             <h2 id="faq-detail-question" class="h5 fw-bold mb-3"></h2>
+            <p class="small text-secondary mb-3">등록일 <strong id="faq-detail-date" class="text-light"></strong></p>
             <div class="faq-answer-label small fw-semibold mb-2">답변</div>
             <div id="faq-detail-answer" class="faq-detail-answer"></div>
             <div class="d-flex justify-content-end mt-4">

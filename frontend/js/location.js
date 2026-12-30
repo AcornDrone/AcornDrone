@@ -16,10 +16,8 @@ function createDroneRow(drone, currentLocation) {
   const row = document.createElement("tr");
   row.dataset.droneId = drone.id;
 
-  const idCell = document.createElement("th");
-  idCell.scope = "row";
-  idCell.textContent = drone.id;
-  const nameCell = document.createElement("td");
+  const nameCell = document.createElement("th");
+  nameCell.scope = "row";
   nameCell.textContent = drone.name;
   const locationCell = document.createElement("td");
   locationCell.dataset.currentLocation = "";
@@ -59,7 +57,7 @@ function createDroneRow(drone, currentLocation) {
 
   controls.append(select, applyButton);
   actionCell.append(controls);
-  row.append(idCell, nameCell, locationCell, statusCell, actionCell);
+  row.append(nameCell, locationCell, statusCell, actionCell);
   return row;
 }
 
@@ -101,7 +99,8 @@ locationRows.addEventListener("click", (event) => {
     button.disabled = true;
     locationStatus.classList.remove("text-danger");
     locationStatus.classList.add("text-success");
-    locationStatus.textContent = `${button.dataset.applyLocation}의 작전지를 ${select.value}(으)로 변경해 저장했습니다.`;
+    const droneName = drones.find((drone) => drone.id === button.dataset.applyLocation)?.name || "드론";
+    locationStatus.textContent = `${droneName}의 작전지를 ${select.value}(으)로 변경해 저장했습니다.`;
   } catch (error) {
     locationStatus.classList.remove("text-success");
     locationStatus.classList.add("text-danger");

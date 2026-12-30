@@ -2,28 +2,16 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 # from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
-from router import auth, dashboard, cctv, drones
+from router import admin, auth, cctv, dashboard, drones, faqs, mypage, notices, reports
 # popup, db, ai
 from core.database import DBConnection
 
-from contextlib import asynccontextmanager
-from service import ai_service
-
-from io import BytesIO
-import time
-
-from PIL import Image
-from fastapi.responses import StreamingResponse
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONT_DIR = BASE_DIR / "frontend"
-AI_DIR = BASE_DIR / "ai"
-TEST_IMG_DIR = AI_DIR / "test_imgs"
-TEST_IMGS = sorted([path for path in TEST_IMG_DIR.iterdir() if path.is_file() and path.suffix.lower() in (".png", ".jpg", ".jpeg")])
 
 
 
@@ -47,10 +35,45 @@ app.include_router(drones.router)
 app.include_router(auth.page_router)
 app.include_router(dashboard.page_router)
 app.include_router(cctv.page_router)
+app.include_router(drones.page_router)
+app.include_router(reports.page_router)
+app.include_router(notices.page_router)
+app.include_router(faqs.page_router)
+app.include_router(mypage.page_router)
+app.include_router(admin.page_router)
 
 # html이 불러 쓰는 css, js 폴더
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
 app.mount("/js", StaticFiles(directory=FRONT_DIR / "js"), name="js")
+
+ALLOWED_HTML_FILES = frozenset({
+    "login.html",
+    "dashboard.html",
+    "cctv.html",
+    "location.html",
+    "reports.html",
+    "notices.html",
+    "faq.html",
+    "mypage.html",
+    "admin.html",
+    "admin-assets.html",
+    "admin-content.html",
+    "admin-reports.html",
+    "sidebar.html",
+})
+
+
+@app.get("/dashboard-main.mock.json", include_in_schema=False)
+def dashboard_mock_json():
+    return FileResponse(FRONT_DIR / "dashboard-main.mock.json", media_type="application/json")
+
+
+@app.get("/{page_name}.html", include_in_schema=False)
+def static_html_page(page_name: str):
+    filename = f"{page_name}.html"
+    if filename not in ALLOWED_HTML_FILES:
+        raise HTTPException(status_code=404, detail="페이지를 찾을 수 없습니다.")
+    return FileResponse(FRONT_DIR / filename, media_type="text/html")
 
 # app.include_router(reports.router)
 # app.include_router(notices.router)

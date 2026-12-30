@@ -1,21 +1,21 @@
-const REPORTS_STORAGE_KEY = "acorn-drone-operation-reports";
+const REPORTS_STORAGE_KEY = "acorn-drone-operation-reports-v2";
 const REPORT_ATTACHMENTS_DB = "acorn-drone-report-attachments";
 const REPORT_ATTACHMENTS_STORE = "attachments";
 const CURRENT_REPORT_AUTHOR = "홍길동";
 const SAMPLE_REPORTS = [
   {
     id: 1,
-    title: "교육장 A 야간 정찰 비행 보고",
-    drone: "DRONE-01",
+    title: "철원 야간 정찰 비행 보고",
+    drone: "24dfcd12d3184ee09c292e535691f1ed",
     author: CURRENT_REPORT_AUTHOR,
     date: "2026-12-21",
-    content: "교육장 A 구역 정상 비행 및 영상 수신 양호.",
+    content: "철원 구역 정상 비행 및 영상 수신 양호.",
     attachments: [],
   },
   {
     id: 2,
-    title: "실내 점검장 배터리 체크 완료",
-    drone: "DRONE-03",
+    title: "로드리게스 훈련장 배터리 체크 완료",
+    drone: "99d90bbdedb74db984d578ab97f9db65",
     author: "김관제",
     date: "2026-12-20",
     content: "배터리 잔량 95%, 프로펠러 이상 없음.",
@@ -40,7 +40,7 @@ function isValidReportList(value) {
     Number.isSafeInteger(report.id) &&
     typeof report.title === "string" &&
     typeof report.drone === "string" &&
-    /^DRONE-\d{2,}$/.test(report.drone) &&
+    /^[0-9a-fA-F]{32}$/.test(report.drone) &&
     typeof report.author === "string" &&
     typeof report.date === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(report.date) &&
@@ -113,6 +113,16 @@ function getStoredReportAttachments(reportId) {
     request.onerror = () => reject(request.error || new Error("첨부파일 목록을 불러오지 못했습니다."));
     transaction.onabort = () => reject(transaction.error || new Error("첨부파일 목록을 불러오지 못했습니다."));
   }));
+}
+
+function getDroneDisplayName(droneId) {
+  if (!droneId) return "—";
+  try {
+    const match = getDroneRegistry().find((drone) => drone.id === droneId);
+    return match?.name || droneId;
+  } catch {
+    return droneId;
+  }
 }
 
 function removeStoredReportAttachments(reportId, keepFileIds = []) {

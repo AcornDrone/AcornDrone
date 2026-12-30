@@ -69,8 +69,8 @@ function renderAdminFaq() {
     const row = document.createElement("tr");
     const questionCell = document.createElement("td");
     questionCell.textContent = faq.question;
-    const categoryCell = document.createElement("td");
-    categoryCell.textContent = faq.category;
+    const dateCell = document.createElement("td");
+    dateCell.textContent = faq.date;
     const actionsCell = document.createElement("td");
     const actions = document.createElement("div");
     actions.className = "content-admin-actions";
@@ -79,7 +79,7 @@ function renderAdminFaq() {
       createContentActionButton("삭제", "deleteFaq", faq.id, "btn-outline-danger")
     );
     actionsCell.append(actions);
-    row.append(questionCell, categoryCell, actionsCell);
+    row.append(questionCell, dateCell, actionsCell);
     return row;
   });
   adminFaqRows.replaceChildren(...rows);
@@ -140,7 +140,7 @@ function handleFaqSubmit(event) {
   const faq = {
     id: editingId || getNextContentId(faqRecords),
     question: document.getElementById("faq-question-input").value.trim(),
-    category: document.getElementById("faq-category-input").value.trim(),
+    date: document.getElementById("faq-date-input").value,
     answer: document.getElementById("faq-answer-input").value.trim(),
   };
   const nextRecords = editingId
@@ -208,7 +208,7 @@ function handleFaqTableClick(event) {
     }
     faqForm.dataset.editingId = String(faq.id);
     document.getElementById("faq-question-input").value = faq.question;
-    document.getElementById("faq-category-input").value = faq.category;
+    document.getElementById("faq-date-input").value = faq.date;
     document.getElementById("faq-answer-input").value = faq.answer;
     document.getElementById("faq-form-title").textContent = "FAQ 수정";
     faqForm.querySelector('button[type="submit"]').textContent = "수정 저장";

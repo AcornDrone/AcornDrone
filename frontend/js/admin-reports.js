@@ -47,7 +47,7 @@ function renderAdminReports() {
     detailButton.textContent = report.title;
     titleCell.append(detailButton);
     const droneCell = document.createElement("td");
-    droneCell.textContent = report.drone;
+    droneCell.textContent = getDroneDisplayName(report.drone);
     const authorCell = document.createElement("td");
     authorCell.textContent = report.author;
     const dateCell = document.createElement("td");
@@ -132,7 +132,7 @@ async function showAdminReportDetail(reportId) {
   revokeAdminReportObjectUrls();
   selectedAdminReportId = report.id;
   document.getElementById("admin-report-detail-title").textContent = report.title;
-  document.getElementById("admin-report-detail-drone").textContent = report.drone;
+  document.getElementById("admin-report-detail-drone").textContent = getDroneDisplayName(report.drone);
   document.getElementById("admin-report-detail-author").textContent = report.author;
   document.getElementById("admin-report-detail-date").textContent = report.date;
   document.getElementById("admin-report-detail-content").textContent = report.content;

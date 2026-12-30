@@ -75,7 +75,7 @@ function renderReportList() {
     const droneCell = document.createElement("td");
     const droneBadge = document.createElement("span");
     droneBadge.className = "badge text-bg-primary bg-opacity-25 text-info border border-info-subtle";
-    droneBadge.textContent = report.drone;
+    droneBadge.textContent = getDroneDisplayName(report.drone);
     droneCell.append(droneBadge);
 
     const authorCell = document.createElement("td");
@@ -179,7 +179,7 @@ async function showReportDetail(reportId) {
   revokeAttachmentUrls();
   selectedReportId = report.id;
   document.getElementById("report-detail-title").textContent = report.title;
-  document.getElementById("report-detail-drone").textContent = report.drone;
+  document.getElementById("report-detail-drone").textContent = getDroneDisplayName(report.drone);
   document.getElementById("report-detail-author").textContent = report.author;
   document.getElementById("report-detail-date").textContent = report.date;
   document.getElementById("report-detail-content").textContent = report.content;
@@ -260,14 +260,15 @@ function openReportForm(reportId = null) {
   }
 
   editingReportId = report ? report.id : null;
-  let droneIds;
+  let drones;
   try {
-    droneIds = getDroneRegistry().map((drone) => drone.id);
+    drones = getDroneRegistry();
   } catch (error) {
     showStatus(`드론 목록을 불러오지 못했습니다: ${error.message}`, "error");
     console.error("보고서 작성용 드론 목록을 불러오지 못했습니다.", error);
     return;
   }
+  const droneIds = drones.map((drone) => drone.id);
   if (droneIds.length === 0 && !report) {
     showStatus("보고서를 작성하려면 등록된 드론이 필요합니다.", "error");
     return;
@@ -276,7 +277,7 @@ function openReportForm(reportId = null) {
   reportDroneInput.replaceChildren(...droneIds.map((droneId) => {
     const option = document.createElement("option");
     option.value = droneId;
-    option.textContent = droneId;
+    option.textContent = drones.find((drone) => drone.id === droneId)?.name || droneId;
     option.selected = report ? report.drone === droneId : droneId === droneIds[0];
     return option;
   }));

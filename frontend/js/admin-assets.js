@@ -132,11 +132,10 @@ function renderSiteTable() {
 }
 
 function createNextDroneId() {
-  const lastNumber = drones.reduce((highest, drone) => {
-    const number = Number(drone.id.match(/\d+$/)?.[0]);
-    return Number.isFinite(number) ? Math.max(highest, number) : highest;
-  }, 0);
-  return `DRONE-${String(lastNumber + 1).padStart(2, "0")}`;
+  if (typeof crypto?.randomUUID === "function") {
+    return crypto.randomUUID().replaceAll("-", "");
+  }
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 }
 
 function handleRegisterDrone(event) {

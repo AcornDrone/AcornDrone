@@ -15,12 +15,9 @@ function renderFaqList() {
     questionButton.dataset.faqId = String(item.id);
     questionButton.textContent = item.question;
     questionCell.append(questionButton);
-    const categoryCell = document.createElement("td");
-    const categoryBadge = document.createElement("span");
-    categoryBadge.className = "badge text-bg-primary bg-opacity-25 text-info border border-info-subtle";
-    categoryBadge.textContent = item.category;
-    categoryCell.append(categoryBadge);
-    row.append(numberCell, questionCell, categoryCell);
+    const dateCell = document.createElement("td");
+    dateCell.textContent = item.date;
+    row.append(numberCell, questionCell, dateCell);
     return row;
   });
   faqRows.replaceChildren(...rows);
@@ -45,7 +42,7 @@ function showFaqDetail(faqId) {
     return;
   }
   document.getElementById("faq-status").textContent = "";
-  document.getElementById("faq-detail-category").textContent = item.category;
+  document.getElementById("faq-detail-date").textContent = item.date;
   document.getElementById("faq-detail-question").textContent = `Q. ${item.question}`;
   document.getElementById("faq-detail-answer").textContent = item.answer;
   faqListView.hidden = true;

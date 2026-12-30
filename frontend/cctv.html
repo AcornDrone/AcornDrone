@@ -14,14 +14,13 @@
   <link rel="stylesheet" href="css/cctv.css" />
   <link rel="stylesheet" href="css/sidebar.css" />
   <script src="js/auth.js?v=auth-2"></script>
-  <script src="js/sidebar.js?v=admin-2" defer></script>
   <script src="js/common.js?v=shared-demo-data-1" defer></script>
-  <script src="js/cctv.js?v=cctv-toolbar-layout-8" defer></script>
+  <script src="js/sidebar.js?v=admin-2" defer></script>
+  <script src="js/cctv.js?v=cctv-api-sync-1" defer></script>
 </head>
 <body>
   <div class="cctv-shell d-flex flex-column flex-md-row">
-    <!-- <aside id="sidebar-container" class="app-sidebar" data-active-page="cctv"></aside> -->
-    <aside id="sidebar-container" class="app-sidebar" data-active-page="cctv">{% include "sidebar.html" %}</aside>
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="cctv"></aside>
 
     <div class="cctv-main flex-grow-1 d-flex flex-column">
       <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
@@ -46,7 +45,7 @@
           </div>
 
           <div class="cctv-demo-notice small mb-3" role="note">
-            샘플 데이터 · 실제 CCTV 스트림/API는 아직 연결되지 않았습니다.
+            드론 목록은 실제 API와 연동됩니다 · 실시간 영상 스트림만 샘플 화면으로 표시됩니다.
           </div>
 
           <section id="camera-grid-panel" aria-label="카메라 목록">

@@ -4,6 +4,7 @@ const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
 const previewUserLoginButton = document.getElementById("preview-user-login-btn");
 const previewAdminLoginButton = document.getElementById("preview-admin-login-btn");
+const previewSuperAdminLoginButton = document.getElementById("preview-super-admin-login-btn");
 const birthInput = document.getElementById("signup-birthdate");
 const statusMessage = document.getElementById("auth-status");
 
@@ -30,8 +31,31 @@ loginTab.addEventListener("click", () => showAuthView(true));
 // 회원가입 탭 클릭 시 회원가입 폼 표시
 signupTab.addEventListener("click", () => showAuthView(false));
 
-previewLoginButton.addEventListener("click", () => {
-  window.location.href = "dashboard.html";
+previewUserLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("user");
+    window.location.href = acornAuth.getHomePage("user");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
+});
+
+previewAdminLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("admin");
+    window.location.href = acornAuth.getHomePage("admin");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
+});
+
+previewSuperAdminLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("super_admin");
+    window.location.href = acornAuth.getHomePage("super_admin");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
 });
 
 // 생년월일 입력을 YYYY.MM.DD 형식으로 변환
@@ -87,6 +111,7 @@ async function submitAuth(event) {
   signupTab.disabled = true;
   previewUserLoginButton.disabled = true;
   previewAdminLoginButton.disabled = true;
+  previewSuperAdminLoginButton.disabled = true;
   showStatus("처리 중입니다.");
 
   try {
@@ -109,6 +134,9 @@ async function submitAuth(event) {
       } catch {
         throw new Error("브라우저에서 로그인 상태를 저장할 수 없습니다.");
       }
+      showStatus(result.message, "success");
+      window.location.href = acornAuth.getHomePage(role);
+      return;
     } else {
       signupForm.reset();
       showAuthView(true);
@@ -126,6 +154,7 @@ async function submitAuth(event) {
     signupTab.disabled = false;
     previewUserLoginButton.disabled = false;
     previewAdminLoginButton.disabled = false;
+    previewSuperAdminLoginButton.disabled = false;
   }
 }
 

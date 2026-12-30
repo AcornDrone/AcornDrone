@@ -60,7 +60,7 @@ COMMENT ON COLUMN object_code.obj_name IS '객체 분류명';
 -- 회원
 CREATE TABLE member (
     member_no        VARCHAR2(11)    NOT NULL,
-    password         VARCHAR2(100)   NOT NULL,
+    password         VARCHAR2(255)   NOT NULL,
     grade            VARCHAR2(5)     DEFAULT 'user' NOT NULL,
     approve_account  CHAR(1)         DEFAULT 'N' NOT NULL,
     account_lock     CHAR(1)         DEFAULT 'N' NOT NULL,

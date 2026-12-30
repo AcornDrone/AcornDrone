@@ -5,6 +5,9 @@
 반환하므로 HTTP 상태 처리는 서비스에서 맡는다.
 """
 
+from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
+
 from . import one, query
 from .cctv_dao import CCTVDAO, drone_summary
 
@@ -44,6 +47,14 @@ def _check_id(drone_id: str) -> None:
         raise ValueError("drone_id가 필요합니다.")
 
 
+def _to_kst_hour(value) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=KST)
+    return value.astimezone(KST)
+
+
 class DashboardDAO:
     @staticmethod
     def select_usage(conn):
@@ -55,9 +66,22 @@ class DashboardDAO:
             FROM drone
             WHERE del_yn = 'N'
         """
-        #{'active': 3, 'idle': 1, 'total': 4}
         return one(conn, sql)
-    
+
+    @staticmethod
+    def get_usage_counts(conn) -> dict:
+        row = DashboardDAO.select_usage(conn)
+        if row is None:
+            return {"active": 0, "idle": 0, "total": 0}
+        active = row.get("active") or 0
+        idle = row.get("idle") or 0
+        total = row.get("total")
+        return {"active": active, "idle": idle, "total": active + idle if total is None else total}
+
+    @staticmethod
+    def get_active_count(conn) -> dict:
+        return DashboardDAO.get_usage_counts(conn)
+
     @staticmethod
     def get_dashboard(conn, drone_id: str) -> dict | None:
         """API-04. 최신 두 이미지, 다음 순번, 촬영 시각을 포함한 메인 화면."""
@@ -69,13 +93,53 @@ class DashboardDAO:
         stamp = screen["capture_time"]
         if isinstance(stamp, datetime) and stamp.tzinfo is None:
             stamp = stamp.replace(tzinfo=KST)
-        # CCTV/명세서의 area는 현재 DashboardResponse에서 areas로 선언돼 있다.
         return {
             "drone_id": row["drone_id"],
             "drone_name": row["drone_name"],
             "status": row["status"],
-            "areas": row["area"],
+            "area": row["area"],
             "capture_time": stamp,
+        }
+
+    @staticmethod
+    def get_graph(conn, drone_id: str, *, now: datetime | None = None) -> dict | None:
+        """API-05. 최근 6개 정시(KST) 구간별 객체 탐지 건수."""
+        _check_id(drone_id)
+        if now is None:
+            hour_row = DashboardDAO.select_hour(conn)
+            base = _to_kst_hour(hour_row["hour"])
+            end_dt = base.replace(tzinfo=None) + timedelta(minutes=59, seconds=59)
+        else:
+            current = _to_kst_hour(now)
+            base = current.replace(minute=0, second=0, microsecond=0)
+            end_dt = current.replace(tzinfo=None)
+
+        times = [base - timedelta(hours=offset) for offset in range(5, -1, -1)]
+        start_dt = times[0].replace(tzinfo=None)
+        rows = query(conn, _GRAPH_SQL, {"did": drone_id, "start_dt": start_dt, "end_dt": end_dt})
+        if not rows or all(r["obj_cls"] is None for r in rows):
+            return None
+
+        bucket_index = {t.replace(tzinfo=None): idx for idx, t in enumerate(times)}
+        series_map: dict[int, dict] = {}
+        for r in rows:
+            cls_id = r["obj_cls"]
+            if cls_id is None:
+                continue
+            entry = series_map.setdefault(
+                cls_id, {"label": r["obj_name"], "counts": [0] * len(times)}
+            )
+            bucket = r["bucket"]
+            if bucket is not None:
+                key = _to_kst_hour(bucket).replace(tzinfo=None, minute=0, second=0, microsecond=0)
+                idx = bucket_index.get(key)
+                if idx is not None:
+                    entry["counts"][idx] += r["cnt"] or 0
+
+        return {
+            "drone_id": drone_id,
+            "times": times,
+            "series": [series_map[k] for k in sorted(series_map)],
         }
 
     @staticmethod
@@ -87,12 +151,12 @@ class DashboardDAO:
             ORDER BY obj_cls
         """
         return query(conn, sql)
-    
+
     @staticmethod
     def select_hour(conn):
         """DB 시계의 현재 시각을 정시로 조회"""
         return one(conn, "SELECT TRUNC(SYSDATE, 'HH24') AS hour FROM dual")
-        
+
     @staticmethod
     def select_main_drone(conn, drone_id):
         """메인 화면에 표시할 드론과 작전지 조회"""
@@ -108,6 +172,33 @@ class DashboardDAO:
             ORDER BY a.area_id
         """
         return one(conn, sql, drone_id=drone_id)
+
+
+# 모듈 레벨 호환 함수 (drone_dao 및 테스트용)
+get_dashboard = DashboardDAO.get_dashboard
+get_graph = DashboardDAO.get_graph
+get_usage_counts = DashboardDAO.get_usage_counts
+get_active_count = DashboardDAO.get_active_count
+
+
+def get_dashboard_model(conn, drone_id: str) -> "DashboardResponse | None":
+    from schema.dashboard_schemas import DashboardResponse
+
+    row = get_dashboard(conn, drone_id)
+    return None if row is None else DashboardResponse.model_validate(row)
+
+
+def get_graph_model(conn, drone_id: str, *, now: datetime | None = None) -> "GraphResponse | None":
+    from schema.dashboard_schemas import GraphResponse
+
+    row = get_graph(conn, drone_id, now=now)
+    return None if row is None else GraphResponse.model_validate(row)
+
+
+def get_usage_model(conn) -> "UsageResponse":
+    from schema.dashboard_schemas import UsageResponse
+
+    return UsageResponse.model_validate(get_usage_counts(conn))
 
 
 

@@ -1,6 +1,6 @@
 const CONTENT_STORAGE_KEYS = Object.freeze({
   notices: "acorn-drone-notices",
-  faq: "acorn-drone-faq",
+  faq: "acorn-drone-faq-v2",
 });
 
 const DEFAULT_NOTICE_RECORDS = [
@@ -22,28 +22,32 @@ const DEFAULT_FAQ_RECORDS = [
   {
     id: 1,
     question: "로그인 계정이 잠겼을 때는 어떻게 하나요?",
-    category: "계정",
+    date: "2026-12-20",
     answer: "비밀번호 입력 오류가 누적되어 계정이 잠기면 관리자에게 잠금 해제를 요청해 주세요.",
   },
   {
     id: 2,
     question: "CCTV 전체 화면 4분할은 어디서 보나요?",
-    category: "관제",
+    date: "2026-12-18",
     answer: "CCTV 메뉴에서 '4분할 전체화면'을 선택하면 드론 화면을 페이지별로 확인할 수 있습니다.",
   },
 ];
 
+function isValidContentDate(value) {
+  const date = typeof value === "string" ? new Date(`${value}T00:00:00Z`) : null;
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value;
+}
+
 function isValidNoticeRecord(record) {
-  const date = typeof record?.date === "string" ? new Date(`${record.date}T00:00:00Z`) : null;
   return record &&
     Number.isInteger(record.id) &&
     record.id > 0 &&
     typeof record.title === "string" &&
     Boolean(record.title.trim()) &&
-    typeof record.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(record.date) &&
-    !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, 10) === record.date &&
+    isValidContentDate(record.date) &&
     typeof record.content === "string" &&
     Boolean(record.content.trim());
 }
@@ -54,8 +58,7 @@ function isValidFaqRecord(record) {
     record.id > 0 &&
     typeof record.question === "string" &&
     Boolean(record.question.trim()) &&
-    typeof record.category === "string" &&
-    Boolean(record.category.trim()) &&
+    isValidContentDate(record.date) &&
     typeof record.answer === "string" &&
     Boolean(record.answer.trim());
 }

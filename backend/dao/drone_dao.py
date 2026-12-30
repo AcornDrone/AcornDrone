@@ -15,6 +15,35 @@ KST = dashboard_dao.KST
 
 
 class DroneDAO(CCTVDAO):
+    @staticmethod
+    def select_area(conn, area_id):
+        return one(
+            conn,
+            """SELECT a.area_id, c.area_name, a.drone_id
+               FROM area a
+               JOIN area_code c ON a.area_id = c.area_id
+               WHERE a.area_id = :area_id AND a.del_yn = 'N'""",
+            area_id=area_id,
+        )
+
+    @staticmethod
+    def clear_area(conn, drone_id):
+        return execute(
+            conn,
+            "UPDATE area SET drone_id = NULL WHERE drone_id = :drone_id AND del_yn = 'N'",
+            drone_id=drone_id,
+        )
+
+    @staticmethod
+    def update_area(conn, drone_id, area_id):
+        return execute(
+            conn,
+            """UPDATE area SET drone_id = :drone_id
+               WHERE area_id = :area_id AND del_yn = 'N' AND drone_id IS NULL""",
+            drone_id=drone_id,
+            area_id=area_id,
+        )
+
     def get_all(self, conn):
         return query(conn, self._sql(conn) + " ORDER BY d.drone_id")
 
@@ -93,14 +122,14 @@ class DroneDAO(CCTVDAO):
         if one(conn, "SELECT 1 AS found FROM drone WHERE serial_no=:sn", sn=serial_no):
             raise ValueError("이미 등록한 일련번호입니다.")
         if drone_id is None:
-            # 팀의 CHAR(16) 시드 데이터와 같은 UUID4 앞 16자리
-            drone_id = uuid4().hex[:16]
+            # db/01_drone_db.sql RAW(16) 기준 32자리 16진수 UUID
+            drone_id = uuid4().hex
         if (
             not isinstance(drone_id, str)
-            or len(drone_id) != 16
+            or len(drone_id) != 32
             or any(ch not in "0123456789abcdefABCDEF" for ch in drone_id)
         ):
-            raise ValueError("drone_id는 16자리 16진수 문자열이어야 합니다.")
+            raise ValueError("drone_id는 32자리 16진수 문자열이어야 합니다.")
         fields = "drone_id,drone_name,serial_no"
         binds = ":did,:nm,:sn"
         params = {"did": drone_id, "nm": drone_name or drone_id, "sn": serial_no}
@@ -155,11 +184,11 @@ class DroneDAO(CCTVDAO):
 
 
 def get_dashboard(conn, drone_id):
-    """서비스 응답용 areas와 기존 DAO 호출용 area를 함께 제공한다."""
+    """서비스 응답용 area와 기존 DAO 호출용 areas를 함께 제공한다."""
     row = dashboard_dao.get_dashboard(conn, drone_id)
     if row is None:
         return None
-    return {**row, "area": row["areas"]}
+    return {**row, "areas": row["area"]}
 
 
 def change_areas(conn, drone_id, area_id):
@@ -219,8 +248,8 @@ class AreaDAO:
         if area_id is None:
             # 확장 시퀀스가 없는 기본 ERD에서는 호출자가 코드 번호를 지정할 수 있다.
             area_id = one(conn, "SELECT area_code_seq.NEXTVAL AS num FROM dual")["num"]
-        if type(area_id) is not int or not 1 <= area_id <= 999:
-            raise ValueError("작전지 번호는 1~999")
+        if type(area_id) is not int or not 0 <= area_id <= 999:
+            raise ValueError("작전지 번호는 0~999")
         execute(
             conn,
             "INSERT INTO area_code(area_id,area_name) VALUES(:z,:n)",
@@ -305,8 +334,8 @@ create_demo_zones = AreaDAO().insert
 def _zone_number(zone_id: str | int) -> int:
     if isinstance(zone_id, str) and zone_id.isascii() and zone_id.isdecimal():
         zone_id = int(zone_id)
-    if type(zone_id) is not int or not 1 <= zone_id <= 999:
-        raise ValueError("작전지 번호는 1~999입니다.")
+    if type(zone_id) is not int or not 0 <= zone_id <= 999:
+        raise ValueError("작전지 번호는 0~999입니다.")
     return zone_id
 
 

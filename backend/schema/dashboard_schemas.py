@@ -22,7 +22,7 @@ class GraphSeries(BaseModel):
 # 시간별 탐지 상세 그래프
 class GraphResponse(BaseModel):
     drone_id: str = Field(max_length=32, description="메인 드론 ID")
-    times: list[int] = Field(description="X축 경과 시간(초)")
+    times: list[datetime] = Field(description="X축 시간대(KST 정시)")
     series: list[GraphSeries] = Field(min_length=7,max_length=7,description="레이블별 그래프 데이터")
     
     

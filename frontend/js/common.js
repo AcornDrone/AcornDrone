@@ -16,10 +16,6 @@ async function requestApi(path, method, { body, headers } = {}) {
     }
   }
 
-  const token = sessionStorage.getItem("access_token");
-  if (token && !requestHeaders.has("Authorization")) {
-    requestHeaders.set("Authorization", `Bearer ${token}`);}
-
   const options = { method: requestMethod, headers: requestHeaders };
   if (body !== undefined) {
     if (requestMethod === "GET" || requestMethod === "HEAD") {
@@ -58,11 +54,28 @@ async function requestApi(path, method, { body, headers } = {}) {
   }
 }
 
-const DRONE_LOCATION_STORAGE_KEY = "acorn-drone-location-overrides";
-const OPERATION_LOCATION_STORAGE_KEY = "acorn-drone-operation-sites";
-const DRONE_REGISTRY_STORAGE_KEY = "acorn-drone-admin-drones";
-const SELECTED_MAIN_DRONE_STORAGE_KEY = "acorn-drone-selected-main-id";
-const DEFAULT_OPERATION_LOCATIONS = Object.freeze(["교육장 A", "교육장 B", "실내 점검장"]);
+const DRONE_LOCATION_STORAGE_KEY = "acorn-drone-location-overrides-v2";
+const OPERATION_LOCATION_STORAGE_KEY = "acorn-drone-operation-sites-v2";
+const DRONE_REGISTRY_STORAGE_KEY = "acorn-drone-admin-drones-v2";
+const SELECTED_MAIN_DRONE_STORAGE_KEY = "acorn-drone-selected-main-id-v2";
+const DEFAULT_OPERATION_LOCATIONS = Object.freeze([
+  "포천", "인천", "화천", "아프가니스탄", "로드리게스 훈련장", "철원",
+  "영월", "원주", "평창", "홍천", "성남", "용인", "남양주", "파주",
+  "고양", "의정부", "연천", "춘천", "양구", "인제", "대전", "세종",
+  "광주", "대구", "부산", "울산", "양산",
+]);
+const DEFAULT_DB_DRONES = Object.freeze([
+  { id: "24dfcd12d3184ee09c292e535691f1ed", name: "독수리-01", defaultLocation: "철원", status: "online" },
+  { id: "e0520805b93145f08e882684d9542fe1", name: "독수리-02", defaultLocation: "양구", status: "online" },
+  { id: "99d90bbdedb74db984d578ab97f9db65", name: "독수리-03", defaultLocation: "로드리게스 훈련장", status: "online" },
+  { id: "9b7bdb29acdd40a3accb78ca244eb285", name: "독수리-04", defaultLocation: "인천", status: "online" },
+  { id: "e39b5c1b92374e839523eee656daa241", name: "독수리-05", defaultLocation: "포천", status: "offline" },
+  { id: "7cd5c1ad811143b4987d05fa5e656b1a", name: "참매-01", defaultLocation: "연천", status: "online" },
+  { id: "3bff956e488b4cc498e9282b040c9d0d", name: "참매-02", defaultLocation: "춘천", status: "online" },
+  { id: "a99de3ca7cbd488aabcb3ed15ea07617", name: "참매-03", defaultLocation: "포천", status: "online" },
+  { id: "8e0d535eef5c48a39cbb530f7efdf3b2", name: "참매-04", defaultLocation: "인제", status: "online" },
+  { id: "6a10f1886ce341b1961e489cd54e4ed1", name: "참매-05", defaultLocation: "고양", status: "offline" },
+]);
 
 function isValidLocationList(locations) {
   return Array.isArray(locations) &&
@@ -88,17 +101,15 @@ function getOperationLocationOptions() {
 }
 
 function createDefaultDroneRegistry() {
-  return Array.from({ length: 12 }, (_, index) => {
-    const number = index + 1;
-    return {
-      id: `DRONE-${String(number).padStart(2, "0")}`,
-      name: `드론 ${String(number).padStart(2, "0")}`,
-      serialNumber: `SAMPLE-SN-${String(number).padStart(3, "0")}`,
-      performance: "기본형",
-      defaultLocation: DEFAULT_OPERATION_LOCATIONS[(number - 1) % DEFAULT_OPERATION_LOCATIONS.length],
-      status: number === 4 || number === 9 ? "offline" : "online",
-    };
-  });
+  return DEFAULT_DB_DRONES.map((drone, index) => ({
+    ...drone,
+    serialNumber: `SAMPLE-SN-${String(index + 1).padStart(3, "0")}`,
+    performance: "기본형",
+  }));
+}
+
+function isValidDroneId(id) {
+  return typeof id === "string" && /^[0-9a-fA-F]{32}$/.test(id);
 }
 
 function isValidDroneRegistry(drones, locations = getOperationLocationOptions()) {
@@ -108,8 +119,7 @@ function isValidDroneRegistry(drones, locations = getOperationLocationOptions())
   return drones.every((drone) => {
     if (
       !drone ||
-      typeof drone.id !== "string" ||
-      !/^DRONE-\d{2,}$/.test(drone.id) ||
+      !isValidDroneId(drone.id) ||
       typeof drone.name !== "string" ||
       !drone.name.trim() ||
       typeof drone.serialNumber !== "string" ||

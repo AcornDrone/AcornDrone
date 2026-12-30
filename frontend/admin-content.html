@@ -15,9 +15,10 @@
   <link rel="stylesheet" href="css/admin-content.css" />
   <link rel="stylesheet" href="css/sidebar.css" />
   <script src="js/auth.js?v=auth-2"></script>
-  <script src="js/content-store.js?v=content-admin-1" defer></script>
+  <script src="js/common.js?v=shared-demo-data-1" defer></script>
+  <script src="js/content-store.js?v=faq-date-1" defer></script>
   <script src="js/sidebar.js?v=admin-2" defer></script>
-  <script src="js/admin-content.js?v=content-admin-1" defer></script>
+  <script src="js/admin-content.js?v=faq-date-1" defer></script>
 </head>
 <body>
   <div class="admin-shell d-flex flex-column flex-md-row">
@@ -88,8 +89,8 @@
                 <input id="faq-question-input" class="form-control form-control-sm" maxlength="200" required />
               </div>
               <div>
-                <label for="faq-category-input" class="form-label small">분류</label>
-                <input id="faq-category-input" class="form-control form-control-sm" maxlength="40" required />
+                <label for="faq-date-input" class="form-label small">등록일</label>
+                <input id="faq-date-input" class="form-control form-control-sm" type="date" required />
               </div>
               <div class="content-form-wide">
                 <label for="faq-answer-input" class="form-label small">답변</label>
@@ -109,7 +110,7 @@
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle content-admin-table mb-0">
-                <thead><tr><th scope="col">질문</th><th scope="col">분류</th><th scope="col">관리</th></tr></thead>
+                <thead><tr><th scope="col">질문</th><th scope="col">등록일</th><th scope="col">관리</th></tr></thead>
                 <tbody id="admin-faq-rows"></tbody>
               </table>
             </div>
