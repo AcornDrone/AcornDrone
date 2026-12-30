@@ -40,6 +40,7 @@ class CreateReportRequest(BaseModel):
 class CreateReportResponse(BaseModel):
     success: bool
     message: str
+    board_id: int | None = Field(default=None, description="새로 등록된 게시글 번호")
     
 # 수정    
 class UpdateReportRequest(BaseModel):

@@ -1,78 +1,94 @@
-const REPORTS_STORAGE_KEY = "acorn-drone-operation-reports-v2";
+// 작전 상황 보고: 본문은 서버(/api/reports, DB board 테이블)에 저장하고
+// 첨부파일은 백엔드 API가 생기기 전까지 이 브라우저(IndexedDB)에 board_id 기준으로 보관한다.
 const REPORT_ATTACHMENTS_DB = "acorn-drone-report-attachments";
 const REPORT_ATTACHMENTS_STORE = "attachments";
-const CURRENT_REPORT_AUTHOR = "홍길동";
-const SAMPLE_REPORTS = [
-  {
-    id: 1,
-    title: "철원 야간 정찰 비행 보고",
-    drone: "24dfcd12d3184ee09c292e535691f1ed",
-    author: CURRENT_REPORT_AUTHOR,
-    date: "2026-12-21",
-    content: "철원 구역 정상 비행 및 영상 수신 양호.",
-    attachments: [],
-  },
-  {
-    id: 2,
-    title: "로드리게스 훈련장 배터리 체크 완료",
-    drone: "99d90bbdedb74db984d578ab97f9db65",
-    author: "김관제",
-    date: "2026-12-20",
-    content: "배터리 잔량 95%, 프로펠러 이상 없음.",
-    attachments: [],
-  },
-];
 
-function isValidReportAttachments(value) {
-  return Array.isArray(value) && value.every((attachment) =>
-    attachment &&
-    typeof attachment.fileId === "string" &&
-    typeof attachment.name === "string" &&
-    typeof attachment.type === "string" &&
-    Number.isFinite(attachment.size) &&
-    attachment.size >= 0
-  );
-}
-
-function isValidReportList(value) {
-  return Array.isArray(value) && value.every((report) =>
-    report &&
-    Number.isSafeInteger(report.id) &&
-    typeof report.title === "string" &&
-    typeof report.drone === "string" &&
-    /^[0-9a-fA-F]{32}$/.test(report.drone) &&
-    typeof report.author === "string" &&
-    typeof report.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(report.date) &&
-    typeof report.content === "string" &&
-    (report.attachments === undefined || isValidReportAttachments(report.attachments))
-  );
-}
-
-function loadReportRecords() {
-  const serialized = localStorage.getItem(REPORTS_STORAGE_KEY);
-  if (serialized === null) return SAMPLE_REPORTS.map((report) => ({ ...report }));
-
-  let savedReports;
+// 로그인 토큰(JWT)의 sub 값 = 로그인한 사람의 군번
+function getCurrentMemberNo() {
+  const token = sessionStorage.getItem("access_token");
+  if (!token) return null;
   try {
-    savedReports = JSON.parse(serialized);
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = payload.padEnd(payload.length + ((4 - (payload.length % 4)) % 4), "=");
+    const json = decodeURIComponent(
+      Array.from(atob(padded), (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("")
+    );
+    const sub = JSON.parse(json).sub;
+    return typeof sub === "string" ? sub : null;
   } catch {
-    throw new Error("저장된 보고서 데이터 형식이 올바르지 않습니다.");
+    return null;
   }
-  if (!isValidReportList(savedReports)) {
-    throw new Error("저장된 보고서 데이터에 필수 정보가 없거나 형식이 올바르지 않습니다.");
-  }
-  return savedReports.map((report) => ({
-    ...report,
-    attachments: report.attachments || [],
-  }));
 }
 
-function saveReportRecords(records) {
-  if (!isValidReportList(records)) {
-    throw new TypeError("보고서 데이터 형식이 올바르지 않습니다.");
+// 서버 날짜(ISO 문자열)를 YYYY-MM-DD로 표시
+function formatReportDate(value) {
+  if (typeof value !== "string") return "";
+  return value.slice(0, 10);
+}
+
+// 서버 응답(board_id, drone_id, member_no, reg_dt)을 화면에서 쓰는 이름으로 변환
+function toReportRecord(item) {
+  return {
+    id: item.board_id,
+    title: item.title,
+    drone: item.drone_id || "",
+    droneName: item.drone_name || "",
+    author: item.member_no,
+    date: formatReportDate(item.reg_dt),
+    content: typeof item.content === "string" ? item.content : null,
+  };
+}
+
+// 보고서 목록 전체 조회 (서버는 10건씩 페이지로 나눠 준다)
+async function fetchReportRecords() {
+  const first = await requestApi("/api/reports?page=1", "GET");
+  const items = [...first.board];
+  const totalPages = Math.max(1, Math.ceil(first.total / first.page_size));
+  for (let page = 2; page <= totalPages; page += 1) {
+    const next = await requestApi(`/api/reports?page=${page}`, "GET");
+    items.push(...next.board);
   }
-  localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(records));
+  return items.map(toReportRecord);
+}
+
+// 보고서 상세 조회 (내용, 기체 이름 포함)
+async function fetchReportDetail(reportId) {
+  const detail = await requestApi(`/api/reports/${encodeURIComponent(reportId)}`, "GET");
+  return toReportRecord(detail);
+}
+
+// 등록: 새 board_id를 돌려준다
+async function createReportRecord({ title, drone, content }) {
+  const result = await requestApi("/api/reports", "POST", {
+    body: { title, drone_id: drone, content },
+  });
+  return result?.board_id ?? null;
+}
+
+async function updateReportRecord(reportId, { title, drone, content }) {
+  return requestApi(`/api/reports/${encodeURIComponent(reportId)}`, "PATCH", {
+    body: { title, drone_id: drone, content },
+  });
+}
+
+async function deleteReportRecord(reportId) {
+  return requestApi(`/api/reports/${encodeURIComponent(reportId)}`, "DELETE");
+}
+
+// 보고서 작성용 드론 목록 (DB drone 테이블, /api/cctv 응답 사용)
+const reportDroneNames = new Map();
+
+async function fetchReportDrones() {
+  const result = await requestApi("/api/cctv", "GET");
+  const drones = (result?.drones || []).map((drone) => ({ id: drone.drone_id, name: drone.drone_name }));
+  drones.forEach((drone) => reportDroneNames.set(drone.id, drone.name));
+  return drones;
+}
+
+// 드론 ID를 이름으로 표시 (목록 API에는 기체 이름이 없어서 드론 목록으로 찾는다)
+function getDroneDisplayName(droneId, fallbackName = "") {
+  if (!droneId) return "—";
+  return reportDroneNames.get(droneId) || fallbackName || droneId;
 }
 
 let reportAttachmentDatabasePromise;
@@ -115,14 +131,19 @@ function getStoredReportAttachments(reportId) {
   }));
 }
 
-function getDroneDisplayName(droneId) {
-  if (!droneId) return "—";
-  try {
-    const match = getDroneRegistry().find((drone) => drone.id === droneId);
-    return match?.name || droneId;
-  } catch {
-    return droneId;
-  }
+// 목록 화면의 '첨부' 칸에 쓸 보고서별 첨부 개수
+function getStoredAttachmentCounts() {
+  return openReportAttachmentDatabase().then((database) => new Promise((resolve, reject) => {
+    const transaction = database.transaction(REPORT_ATTACHMENTS_STORE, "readonly");
+    const request = transaction.objectStore(REPORT_ATTACHMENTS_STORE).getAll();
+    request.onsuccess = () => {
+      const counts = new Map();
+      request.result.forEach((file) => counts.set(file.reportId, (counts.get(file.reportId) || 0) + 1));
+      resolve(counts);
+    };
+    request.onerror = () => reject(request.error || new Error("첨부파일 목록을 불러오지 못했습니다."));
+    transaction.onabort = () => reject(transaction.error || new Error("첨부파일 목록을 불러오지 못했습니다."));
+  }));
 }
 
 function removeStoredReportAttachments(reportId, keepFileIds = []) {

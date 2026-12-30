@@ -3,7 +3,9 @@ const adminReportListView = document.getElementById("admin-reports-list-view");
 const adminReportDetailView = document.getElementById("admin-report-detail");
 const adminReportAttachments = document.getElementById("admin-report-attachments");
 const adminReportStatus = document.getElementById("admin-reports-status");
+// 서버(DB)에서 받은 보고서 목록
 let adminReports = [];
+let adminAttachmentCounts = new Map();
 let selectedAdminReportId = null;
 const adminReportObjectUrls = new Set();
 
@@ -47,13 +49,14 @@ function renderAdminReports() {
     detailButton.textContent = report.title;
     titleCell.append(detailButton);
     const droneCell = document.createElement("td");
-    droneCell.textContent = getDroneDisplayName(report.drone);
+    droneCell.textContent = getDroneDisplayName(report.drone, report.droneName);
     const authorCell = document.createElement("td");
     authorCell.textContent = report.author;
     const dateCell = document.createElement("td");
     dateCell.textContent = report.date;
     const attachmentCell = document.createElement("td");
-    attachmentCell.textContent = report.attachments.length ? `${report.attachments.length}개` : "—";
+    const attachmentCount = adminAttachmentCounts.get(report.id) || 0;
+    attachmentCell.textContent = attachmentCount ? `${attachmentCount}개` : "—";
     const actionCell = document.createElement("td");
     const action = document.createElement("button");
     action.type = "button";
@@ -67,17 +70,17 @@ function renderAdminReports() {
   adminReportRows.replaceChildren(...rows);
 }
 
-function createAdminReportAttachment(metadata, storedFile) {
+function createAdminReportAttachment(storedFile) {
   const item = document.createElement("li");
   item.className = "report-attachment-item";
   const meta = document.createElement("div");
   meta.className = "report-attachment-meta";
   const name = document.createElement("span");
   name.className = "report-attachment-name";
-  name.textContent = `${metadata.name} · ${(metadata.size / 1024 / 1024).toFixed(2)} MB`;
+  name.textContent = `${storedFile.name} · ${(storedFile.size / 1024 / 1024).toFixed(2)} MB`;
   meta.append(name);
 
-  if (!storedFile || !(storedFile.blob instanceof Blob)) {
+  if (!(storedFile.blob instanceof Blob)) {
     const missing = document.createElement("span");
     missing.className = "small text-danger";
     missing.textContent = "저장된 파일 데이터를 찾을 수 없습니다.";
@@ -91,24 +94,24 @@ function createAdminReportAttachment(metadata, storedFile) {
   const download = document.createElement("a");
   download.className = "btn btn-outline-secondary btn-sm";
   download.href = url;
-  download.download = metadata.name;
+  download.download = storedFile.name;
   download.textContent = "다운로드";
   meta.append(download);
   item.append(meta);
 
-  if (metadata.type.startsWith("image/")) {
+  if (storedFile.type.startsWith("image/")) {
     const image = document.createElement("img");
     image.className = "report-attachment-preview";
     image.src = url;
-    image.alt = `${metadata.name} 미리보기`;
+    image.alt = `${storedFile.name} 미리보기`;
     item.append(image);
-  } else if (metadata.type.startsWith("video/")) {
+  } else if (storedFile.type.startsWith("video/")) {
     const video = document.createElement("video");
     video.className = "report-attachment-preview";
     video.src = url;
     video.controls = true;
     video.preload = "metadata";
-    video.setAttribute("aria-label", `${metadata.name} 미리보기`);
+    video.setAttribute("aria-label", `${storedFile.name} 미리보기`);
     item.append(video);
   }
   return item;
@@ -123,43 +126,56 @@ function showAdminReportList() {
 }
 
 async function showAdminReportDetail(reportId) {
-  const report = adminReports.find((item) => item.id === reportId);
-  if (!report) {
-    showAdminReportStatus("선택한 보고서를 찾을 수 없습니다.", "error");
+  let report;
+  try {
+    report = await fetchReportDetail(reportId);
+  } catch (error) {
+    showAdminReportStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
     return;
   }
 
   revokeAdminReportObjectUrls();
   selectedAdminReportId = report.id;
   document.getElementById("admin-report-detail-title").textContent = report.title;
-  document.getElementById("admin-report-detail-drone").textContent = getDroneDisplayName(report.drone);
+  document.getElementById("admin-report-detail-drone").textContent = getDroneDisplayName(report.drone, report.droneName);
   document.getElementById("admin-report-detail-author").textContent = report.author;
   document.getElementById("admin-report-detail-date").textContent = report.date;
-  document.getElementById("admin-report-detail-content").textContent = report.content;
+  document.getElementById("admin-report-detail-content").textContent = report.content || "";
   adminReportListView.hidden = true;
   adminReportDetailView.hidden = false;
+  showAdminReportStatus("");
 
-  if (report.attachments.length === 0) {
+  // 첨부파일은 이 브라우저(IndexedDB)에 board_id 기준으로 보관된다
+  let storedFiles = [];
+  try {
+    storedFiles = await getStoredReportAttachments(report.id);
+  } catch (error) {
+    showAdminReportStatus(`첨부파일을 불러오지 못했습니다: ${error.message}`, "error");
+    console.error("관리자 보고서 첨부파일을 불러오지 못했습니다.", error);
+  }
+
+  if (storedFiles.length === 0) {
     const empty = document.createElement("li");
     empty.className = "report-attachment-empty";
     empty.textContent = "첨부파일이 없습니다.";
     adminReportAttachments.replaceChildren(empty);
     return;
   }
+  adminReportAttachments.replaceChildren(...storedFiles.map(createAdminReportAttachment));
+}
 
-  adminReportAttachments.replaceChildren();
+async function loadAdminReports() {
   try {
-    const storedFiles = await getStoredReportAttachments(report.id);
-    const filesById = new Map(storedFiles.map((file) => [file.fileId, file]));
-    adminReportAttachments.replaceChildren(...report.attachments.map((metadata) =>
-      createAdminReportAttachment(metadata, filesById.get(metadata.fileId))
-    ));
+    await fetchReportDrones();
   } catch (error) {
-    adminReportAttachments.replaceChildren(...report.attachments.map((metadata) =>
-      createAdminReportAttachment(metadata, null)
-    ));
-    showAdminReportStatus(`첨부파일을 불러오지 못했습니다: ${error.message}`, "error");
-    console.error("관리자 보고서 첨부파일을 불러오지 못했습니다.", error);
+    console.error("드론 목록을 불러오지 못했습니다.", error);
+  }
+  adminReports = await fetchReportRecords();
+  try {
+    adminAttachmentCounts = await getStoredAttachmentCounts();
+  } catch (error) {
+    adminAttachmentCounts = new Map();
+    console.error("첨부파일 개수를 불러오지 못했습니다.", error);
   }
 }
 
@@ -171,24 +187,27 @@ async function deleteAdminReport() {
   }
   if (!window.confirm(`"${report.title}" 보고서를 삭제할까요?`)) return;
 
-  const nextReports = adminReports.filter((item) => item.id !== report.id);
   try {
-    saveReportRecords(nextReports);
+    // 현재 서버는 작성자 본인만 삭제를 허용한다 (다른 사람 보고서는 403)
+    await deleteReportRecord(report.id);
   } catch (error) {
     showAdminReportStatus(`보고서를 삭제하지 못했습니다: ${error.message}`, "error");
     console.error("관리자 보고서 삭제에 실패했습니다.", error);
     return;
   }
 
-  adminReports = nextReports;
-  showAdminReportList();
   try {
     await removeStoredReportAttachments(report.id);
-    showAdminReportStatus("보고서와 첨부파일을 삭제했습니다.", "success");
   } catch (error) {
-    showAdminReportStatus(`보고서는 삭제했지만 첨부파일을 정리하지 못했습니다: ${error.message}`, "error");
     console.error("관리자 보고서 첨부파일 삭제에 실패했습니다.", error);
   }
+  try {
+    await loadAdminReports();
+  } catch (error) {
+    adminReports = adminReports.filter((item) => item.id !== report.id);
+  }
+  showAdminReportList();
+  showAdminReportStatus("보고서를 삭제했습니다.", "success");
 }
 
 adminReportRows.addEventListener("click", (event) => {
@@ -198,12 +217,14 @@ adminReportRows.addEventListener("click", (event) => {
 document.getElementById("admin-report-back").addEventListener("click", showAdminReportList);
 document.getElementById("admin-report-delete").addEventListener("click", deleteAdminReport);
 
-try {
-  adminReports = loadReportRecords();
-  renderAdminReports();
-} catch (error) {
-  adminReports = [];
-  renderAdminReports();
-  showAdminReportStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
-  console.error("관리자 보고서를 불러오지 못했습니다.", error);
-}
+(async () => {
+  try {
+    await loadAdminReports();
+    renderAdminReports();
+  } catch (error) {
+    adminReports = [];
+    renderAdminReports();
+    showAdminReportStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
+    console.error("관리자 보고서를 불러오지 못했습니다.", error);
+  }
+})();

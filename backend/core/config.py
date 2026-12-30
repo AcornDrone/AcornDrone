@@ -28,7 +28,7 @@ class settings(BaseSettings):
     DB_USER: str
     DB_PASSWORD: str
     JWT_SECRET: SecretStr
-    JWT_EXPRIE_MIN: int = 60
+    JWT_EXPIRE_MIN: int = 60
     LOGIN_MAX_FAIL: int = 5
     
     @property

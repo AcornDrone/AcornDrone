@@ -34,13 +34,13 @@ def create_report(data: CreateReportRequest, member_no: str) -> CreateReportResp
             if DashboardDAO.select_main_drone(conn, data.drone_id) is None:
                 raise HTTPException(status_code=404, detail="기체를 찾을 수 없습니다.")
 
-            new_report = ReportDAO.create_report(conn, member_no, data.title, data.drone_id, data.content)
-            if new_report != 1:
+            new_board_id = ReportDAO.create_report(conn, member_no, data.title, data.drone_id, data.content)
+            if new_board_id is None:
                 conn.rollback()
                 raise HTTPException(status_code=503, detail="보고서 등록에 실패했습니다.")
             
             conn.commit()
-            return CreateReportResponse(success=True, message="보고서 등록 성공")
+            return CreateReportResponse(success=True, message="보고서 등록 성공", board_id=new_board_id)
         
     except oracledb.Error:
         raise HTTPException(status_code=503, detail="DB 처리에 실패했습니다.")

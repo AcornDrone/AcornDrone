@@ -13,13 +13,18 @@ const formAttachmentsList = document.getElementById("report-form-attachments");
 const detailAttachmentsList = document.getElementById("report-detail-attachments");
 const reportSubmitButton = document.getElementById("report-form-submit");
 
+// 서버(DB)에서 받은 보고서 목록
 let reports = [];
+let reportDrones = [];
+let attachmentCounts = new Map();
 let activeFilter = "all";
 let editingReportId = null;
 let selectedReportId = null;
+let selectedReportDetail = null;
 let formAttachments = [];
 let attachmentSequence = 0;
 const activeObjectUrls = new Set();
+const currentMemberNo = getCurrentMemberNo();
 
 function showStatus(message, state = "") {
   statusMessage.textContent = message;
@@ -51,23 +56,9 @@ function runAttachmentTransaction(mode, operation) {
   }));
 }
 
-// API-09: DB의 보고서 목록을 가져와 화면이 쓰는 이름으로 바꾼다
-async function loadReports() {
-  const result = await requestApi("/api/reports", "GET");
-  reports = result.board.map((report) => ({
-    id: report.board_id,
-    title: report.title,
-    drone: report.drone_id,
-    author: report.member_no,
-    date: report.reg_dt.slice(0, 10),
-    content: "",
-    attachments: [],
-  }));
-  renderReportList();
-}
-
+// 작성자 판단: 로그인 토큰의 군번과 보고서의 member_no 비교 (최종 권한 확인은 서버가 한다)
 function isCurrentUserAuthor(report) {
-  return report.author === CURRENT_REPORT_AUTHOR;
+  return Boolean(currentMemberNo) && report.author === currentMemberNo;
 }
 
 function renderReportList() {
@@ -90,7 +81,7 @@ function renderReportList() {
     const droneCell = document.createElement("td");
     const droneBadge = document.createElement("span");
     droneBadge.className = "badge text-bg-primary bg-opacity-25 text-info border border-info-subtle";
-    droneBadge.textContent = getDroneDisplayName(report.drone);
+    droneBadge.textContent = getDroneDisplayName(report.drone, report.droneName);
     droneCell.append(droneBadge);
 
     const authorCell = document.createElement("td");
@@ -98,7 +89,8 @@ function renderReportList() {
     const dateCell = document.createElement("td");
     dateCell.textContent = report.date;
     const attachmentCell = document.createElement("td");
-    attachmentCell.textContent = report.attachments.length ? `${report.attachments.length}개` : "—";
+    const count = attachmentCounts.get(report.id) || 0;
+    attachmentCell.textContent = count ? `${count}개` : "—";
     row.append(idCell, titleCell, droneCell, authorCell, dateCell, attachmentCell);
     return row;
   });
@@ -124,6 +116,18 @@ function renderReportList() {
   });
 }
 
+// 서버에서 목록과 첨부 개수를 다시 읽어 온다
+async function reloadReports() {
+  reports = await fetchReportRecords();
+  try {
+    attachmentCounts = await getStoredAttachmentCounts();
+  } catch (error) {
+    attachmentCounts = new Map();
+    console.error("첨부파일 개수를 불러오지 못했습니다.", error);
+  }
+  renderReportList();
+}
+
 function revokeAttachmentUrls() {
   activeObjectUrls.forEach((url) => URL.revokeObjectURL(url));
   activeObjectUrls.clear();
@@ -135,43 +139,44 @@ function showReportList() {
   detailView.hidden = true;
   formView.hidden = true;
   selectedReportId = null;
+  selectedReportDetail = null;
   renderReportList();
 }
 
-function createAttachmentElement(metadata, storedFile) {
+function createAttachmentElement(storedFile) {
   const item = document.createElement("li");
   item.className = "report-attachment-item";
   const meta = document.createElement("div");
   meta.className = "report-attachment-meta";
   const name = document.createElement("span");
   name.className = "report-attachment-name";
-  name.textContent = `${metadata.name} · ${(metadata.size / 1024 / 1024).toFixed(2)} MB`;
+  name.textContent = `${storedFile.name} · ${(storedFile.size / 1024 / 1024).toFixed(2)} MB`;
   meta.append(name);
 
-  if (storedFile && storedFile.blob instanceof Blob) {
+  if (storedFile.blob instanceof Blob) {
     const url = URL.createObjectURL(storedFile.blob);
     activeObjectUrls.add(url);
     const download = document.createElement("a");
     download.className = "btn btn-outline-secondary btn-sm";
     download.href = url;
-    download.download = metadata.name;
+    download.download = storedFile.name;
     download.textContent = "다운로드";
     meta.append(download);
     item.append(meta);
 
-    if (metadata.type.startsWith("image/")) {
+    if (storedFile.type.startsWith("image/")) {
       const image = document.createElement("img");
       image.className = "report-attachment-preview";
       image.src = url;
-      image.alt = `${metadata.name} 미리보기`;
+      image.alt = `${storedFile.name} 미리보기`;
       item.append(image);
-    } else if (metadata.type.startsWith("video/")) {
+    } else if (storedFile.type.startsWith("video/")) {
       const video = document.createElement("video");
       video.className = "report-attachment-preview";
       video.src = url;
       video.controls = true;
       video.preload = "metadata";
-      video.setAttribute("aria-label", `${metadata.name} 미리보기`);
+      video.setAttribute("aria-label", `${storedFile.name} 미리보기`);
       item.append(video);
     }
   } else {
@@ -185,9 +190,11 @@ function createAttachmentElement(metadata, storedFile) {
 }
 
 async function showReportDetail(reportId) {
-  const report = reports.find((item) => item.id === reportId);
-  if (!report) {
-    showStatus("선택한 보고서를 찾을 수 없습니다.", "error");
+  let report;
+  try {
+    report = await fetchReportDetail(reportId);
+  } catch (error) {
+    showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
     return;
   }
 
@@ -203,11 +210,12 @@ async function showReportDetail(reportId) {
 
   revokeAttachmentUrls();
   selectedReportId = report.id;
-  document.getElementById("report-detail-title").textContent = detail.title;
-  document.getElementById("report-detail-drone").textContent = detail.drone_name || "—";
-  document.getElementById("report-detail-author").textContent = detail.member_no;
-  document.getElementById("report-detail-date").textContent = detail.reg_dt.slice(0, 10);
-  document.getElementById("report-detail-content").textContent = detail.content;
+  selectedReportDetail = report;
+  document.getElementById("report-detail-title").textContent = report.title;
+  document.getElementById("report-detail-drone").textContent = getDroneDisplayName(report.drone, report.droneName);
+  document.getElementById("report-detail-author").textContent = report.author;
+  document.getElementById("report-detail-date").textContent = report.date;
+  document.getElementById("report-detail-content").textContent = report.content || "";
 
   const canManage = isCurrentUserAuthor(report);
   document.getElementById("report-detail-edit").hidden = !canManage;
@@ -216,30 +224,25 @@ async function showReportDetail(reportId) {
   listView.hidden = true;
   detailView.hidden = false;
   formView.hidden = true;
+  showStatus("");
   detailAttachmentsList.replaceChildren();
 
-  if (report.attachments.length === 0) {
+  let storedFiles = [];
+  try {
+    storedFiles = await getStoredReportAttachments(report.id);
+  } catch (error) {
+    showStatus(`첨부파일을 불러오지 못했습니다: ${error.message}`, "error");
+    console.error("보고서 첨부파일을 불러오지 못했습니다.", error);
+  }
+
+  if (storedFiles.length === 0) {
     const empty = document.createElement("li");
     empty.className = "report-attachment-empty";
     empty.textContent = "첨부파일이 없습니다.";
     detailAttachmentsList.append(empty);
     return;
   }
-
-  try {
-    const storedFiles = await getStoredReportAttachments(report.id);
-    const filesById = new Map(storedFiles.map((file) => [file.fileId, file]));
-    detailAttachmentsList.replaceChildren(...report.attachments.map((metadata) =>
-      createAttachmentElement(metadata, filesById.get(metadata.fileId))
-    ));
-  } catch (error) {
-    detailAttachmentsList.replaceChildren();
-    report.attachments.forEach((metadata) => {
-      detailAttachmentsList.append(createAttachmentElement(metadata, null));
-    });
-    showStatus(`첨부파일을 불러오지 못했습니다: ${error.message}`, "error");
-    console.error("보고서 첨부파일을 불러오지 못했습니다.", error);
-  }
+  detailAttachmentsList.replaceChildren(...storedFiles.map(createAttachmentElement));
 }
 
 function renderFormAttachments() {
@@ -271,11 +274,9 @@ function renderFormAttachments() {
   formAttachmentsList.replaceChildren(...rows);
 }
 
-function openReportForm(reportId = null) {
-  const report = reportId === null
-    ? null
-    : reports.find((item) => item.id === reportId);
-  if (reportId !== null && !report) {
+async function openReportForm(reportId = null) {
+  const report = reportId === null ? null : selectedReportDetail;
+  if (reportId !== null && (!report || report.id !== reportId)) {
     showStatus("수정할 보고서를 찾을 수 없습니다.", "error");
     return;
   }
@@ -284,37 +285,45 @@ function openReportForm(reportId = null) {
     return;
   }
 
-  editingReportId = report ? report.id : null;
-  let drones;
   try {
-    drones = getDroneRegistry();
+    reportDrones = await fetchReportDrones();
   } catch (error) {
     showStatus(`드론 목록을 불러오지 못했습니다: ${error.message}`, "error");
     console.error("보고서 작성용 드론 목록을 불러오지 못했습니다.", error);
     return;
   }
-  const droneIds = drones.map((drone) => drone.id);
+  const droneIds = reportDrones.map((drone) => drone.id);
   if (droneIds.length === 0 && !report) {
     showStatus("보고서를 작성하려면 등록된 드론이 필요합니다.", "error");
     return;
   }
-  if (report && !droneIds.includes(report.drone)) droneIds.push(report.drone);
+  if (report && report.drone && !droneIds.includes(report.drone)) droneIds.push(report.drone);
   reportDroneInput.replaceChildren(...droneIds.map((droneId) => {
     const option = document.createElement("option");
     option.value = droneId;
-    option.textContent = drones.find((drone) => drone.id === droneId)?.name || droneId;
+    option.textContent = getDroneDisplayName(droneId, report?.droneName);
     option.selected = report ? report.drone === droneId : droneId === droneIds[0];
     return option;
   }));
-  formAttachments = report
-    ? report.attachments.map((attachment) => ({ ...attachment, file: null }))
-    : [];
+
+  formAttachments = [];
+  if (report) {
+    try {
+      const storedFiles = await getStoredReportAttachments(report.id);
+      formAttachments = storedFiles.map(({ fileId, name, type, size }) => ({ fileId, name, type, size, file: null }));
+    } catch (error) {
+      console.error("기존 첨부파일을 불러오지 못했습니다.", error);
+    }
+  }
+
+  editingReportId = report ? report.id : null;
   reportTitleInput.value = report ? report.title : "";
-  reportContentInput.value = report ? report.content : "";
+  reportContentInput.value = report ? report.content || "" : "";
   reportFileInput.value = "";
   renderFormAttachments();
   document.getElementById("report-form-title").textContent = report ? "작전 상황 보고 수정" : "작전 상황 보고 작성";
   reportSubmitButton.textContent = report ? "수정 저장" : "등록";
+  showStatus("");
 
   listView.hidden = true;
   detailView.hidden = true;
@@ -346,61 +355,24 @@ function selectReportFiles() {
   }
 }
 
-function createLocalDate() {
-  const now = new Date();
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
-}
-
-function storeNewAttachmentBlobs(reportId, attachments) {
+// 첨부파일은 이 브라우저(IndexedDB)에 board_id 기준으로 보관한다
+async function syncAttachments(reportId, attachments) {
   const newAttachments = attachments.filter((attachment) => attachment.file);
-  if (newAttachments.length === 0) return Promise.resolve([]);
-
-  return runAttachmentTransaction("readwrite", (store) => {
-    newAttachments.forEach((attachment) => {
-      store.put({
-        fileId: attachment.fileId,
-        reportId,
-        name: attachment.name,
-        type: attachment.type,
-        size: attachment.size,
-        blob: attachment.file,
+  if (newAttachments.length) {
+    await runAttachmentTransaction("readwrite", (store) => {
+      newAttachments.forEach((attachment) => {
+        store.put({
+          fileId: attachment.fileId,
+          reportId,
+          name: attachment.name,
+          type: attachment.type,
+          size: attachment.size,
+          blob: attachment.file,
+        });
       });
     });
-    return newAttachments.map((attachment) => attachment.fileId);
-  });
-}
-
-async function persistReports(nextReports, reportId, attachments) {
-  const newFileIds = await storeNewAttachmentBlobs(reportId, attachments);
-  try {
-    saveReportRecords(nextReports);
-  } catch (error) {
-    if (newFileIds.length) {
-      try {
-        await removeStoredReportAttachments(reportId, attachments
-          .filter((attachment) => !newFileIds.includes(attachment.fileId))
-          .map((attachment) => attachment.fileId));
-      } catch (cleanupError) {
-        console.error("저장 실패 후 새 첨부파일을 정리하지 못했습니다.", cleanupError);
-      }
-    }
-    throw error;
   }
-
-  try {
-    await removeStoredReportAttachments(
-      reportId,
-      attachments.map((attachment) => attachment.fileId)
-    );
-    return true;
-  } catch (error) {
-    console.error("저장 후 이전 첨부파일을 정리하지 못했습니다.", error);
-    return false;
-  }
+  await removeStoredReportAttachments(reportId, attachments.map((attachment) => attachment.fileId));
 }
 
 async function saveReport(event) {
@@ -412,44 +384,44 @@ async function saveReport(event) {
     showStatus("제목과 상황 내용을 입력해 주세요.", "error");
     return;
   }
-
-  const existingReport = editingReportId === null
-    ? null
-    : reports.find((report) => report.id === editingReportId);
-  if (editingReportId !== null && (!existingReport || !isCurrentUserAuthor(existingReport))) {
-    showStatus("본인이 작성한 보고서만 수정할 수 있습니다.", "error");
+  if (!drone) {
+    showStatus("대상 드론을 선택해 주세요.", "error");
     return;
   }
 
-  const reportId = existingReport
-    ? existingReport.id
-    : reports.reduce((maxId, report) => Math.max(maxId, report.id), 0) + 1;
-  const attachments = formAttachments.map(({ fileId, name, type, size }) => ({ fileId, name, type, size }));
-  const nextReport = existingReport
-    ? { ...existingReport, title, drone, content, attachments }
-    : {
-      id: reportId,
-      title,
-      drone,
-      author: CURRENT_REPORT_AUTHOR,
-      date: createLocalDate(),
-      content,
-      attachments,
-    };
-  const nextReports = existingReport
-    ? reports.map((report) => report.id === reportId ? nextReport : report)
-    : [nextReport, ...reports];
-
+  const isEditing = editingReportId !== null;
   reportSubmitButton.disabled = true;
   showStatus("보고서를 저장하고 있습니다.");
   try {
-    // API-10: 작성자는 보내지 않는다. 서버가 토큰에서 군번을 꺼낸다
-    await requestApi("/api/reports", "POST", {
-      body: { title, drone_id: drone, content },
-    });
-    await loadReports();
+    // 1) 본문은 서버(DB board 테이블)에 저장
+    let reportId;
+    if (isEditing) {
+      await updateReportRecord(editingReportId, { title, drone, content });
+      reportId = editingReportId;
+    } else {
+      reportId = await createReportRecord({ title, drone, content });
+    }
+
+    // 2) 첨부파일은 브라우저에 보관 (실패해도 본문 저장은 유지)
+    let attachmentError = null;
+    if (reportId !== null && reportId !== undefined) {
+      try {
+        await syncAttachments(reportId, formAttachments);
+      } catch (error) {
+        attachmentError = error;
+        console.error("보고서 첨부파일을 저장하지 못했습니다.", error);
+      }
+    }
+
+    editingReportId = null;
+    await reloadReports();
     showReportList();
-    showStatus("작전 상황 보고를 저장했습니다.", "success");
+    showStatus(
+      attachmentError
+        ? `보고서는 저장했지만 첨부파일을 저장하지 못했습니다: ${attachmentError.message}`
+        : "작전 상황 보고를 저장했습니다.",
+      attachmentError ? "error" : "success"
+    );
   } catch (error) {
     showStatus(`보고서를 저장하지 못했습니다: ${error.message}`, "error");
     console.error("작전 상황 보고 저장에 실패했습니다.", error);
@@ -459,8 +431,8 @@ async function saveReport(event) {
 }
 
 async function deleteSelectedReport() {
-  const report = reports.find((item) => item.id === selectedReportId);
-  if (!report) {
+  const report = selectedReportDetail;
+  if (!report || report.id !== selectedReportId) {
     showStatus("삭제할 보고서를 찾을 수 없습니다.", "error");
     return;
   }
@@ -470,24 +442,26 @@ async function deleteSelectedReport() {
   }
   if (!window.confirm(`"${report.title}" 보고서를 삭제할까요?`)) return;
 
-  const nextReports = reports.filter((item) => item.id !== report.id);
   try {
-    saveReportRecords(nextReports);
+    await deleteReportRecord(report.id);
   } catch (error) {
     showStatus(`보고서를 삭제하지 못했습니다: ${error.message}`, "error");
     console.error("작전 상황 보고 삭제에 실패했습니다.", error);
     return;
   }
 
-  reports = nextReports;
-  showReportList();
   try {
     await removeStoredReportAttachments(report.id);
-    showStatus("작전 상황 보고를 삭제했습니다.", "success");
   } catch (error) {
-    showStatus(`보고서는 삭제했지만 첨부파일을 정리하지 못했습니다: ${error.message}`, "error");
     console.error("보고서 첨부파일 삭제에 실패했습니다.", error);
   }
+  try {
+    await reloadReports();
+  } catch (error) {
+    reports = reports.filter((item) => item.id !== report.id);
+  }
+  showReportList();
+  showStatus("작전 상황 보고를 삭제했습니다.", "success");
 }
 
 document.querySelectorAll("[data-report-filter]").forEach((button) => {
@@ -507,7 +481,9 @@ document.getElementById("report-detail-edit").addEventListener("click", () => op
 document.getElementById("report-detail-delete").addEventListener("click", deleteSelectedReport);
 document.getElementById("report-form-cancel").addEventListener("click", () => {
   if (editingReportId !== null) {
-    showReportDetail(editingReportId);
+    const reportId = editingReportId;
+    editingReportId = null;
+    showReportDetail(reportId);
   } else {
     showReportList();
   }
@@ -521,8 +497,26 @@ formAttachmentsList.addEventListener("click", (event) => {
 reportFileInput.addEventListener("change", selectReportFiles);
 reportForm.addEventListener("submit", saveReport);
 
-// 화면을 열 때 DB의 보고서 목록을 가져온다
-loadReports().catch((error) => {
-  showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
-  console.error("작전 상황 보고를 불러오지 못했습니다.", error);
-});
+// 첫 화면: 드론 이름 목록과 보고서 목록을 서버에서 읽는다
+(async () => {
+  renderReportList();
+  showStatus("보고서를 불러오고 있습니다.");
+  try {
+    reportDrones = await fetchReportDrones();
+  } catch (error) {
+    console.error("드론 목록을 불러오지 못했습니다.", error);
+  }
+  try {
+    await reloadReports();
+    showStatus("");
+  } catch (error) {
+    reports = [];
+    renderReportList();
+    document.getElementById("report-create").disabled = true;
+    document.querySelectorAll("[data-report-filter]").forEach((button) => {
+      button.disabled = true;
+    });
+    showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
+    console.error("작전 상황 보고를 불러오지 못했습니다.", error);
+  }
+})();

@@ -5,7 +5,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-# from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
+# from router import auth, dashboard, mypage, admin, super_admin
+
 from router import auth, dashboard, cctv, drones, reports, notices, faqs
 # popup, db, ai
 from core.database import DBConnection
