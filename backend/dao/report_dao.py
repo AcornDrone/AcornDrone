@@ -5,14 +5,14 @@ from . import execute, one, page_query
 
 class ReportDAO:
     # board 테이블에서 보고, 공지, FAQ를 구분하는 값
-    BOARD_TYPE = "작전 상황 보고"
+    BOARD_TYPE = "report"
 
     @staticmethod
     def create_report(conn, member_no, title, drone_id, content):
         """보고서 등록. 넣은 행 수를 돌려준다"""
         sql = """
             INSERT INTO board (member_no, board_type, title, drone_id, content)
-            VALUES (:member_no, :board_type, :title, HAXTORAW(:drone_id), :content)
+            VALUES (:member_no, :board_type, :title, HEXTORAW(:drone_id), :content)
         """
         return execute(
             conn,
@@ -62,7 +62,7 @@ class ReportDAO:
         sql = """
             UPDATE board
             SET title = :title,
-                drone_id = HAXTORAW(:drone_id),
+                drone_id = HEXTORAW(:drone_id),
                 content = :content,
                 mod_dt = SYSDATE
             WHERE board_id = :report_id

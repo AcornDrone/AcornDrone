@@ -3,7 +3,7 @@ from . import one, page_query
 
 class FAQDAO:
     # board 테이블에서 보고, 공지, FAQ를 구분하는 값
-    BOARD_TYPE = "FAQ"
+    BOARD_TYPE = "faq"
 
     @staticmethod
     def get_faqs(conn, page, page_size):
