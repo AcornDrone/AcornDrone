@@ -76,7 +76,7 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
             # 군번·DB 등급과 유효 기간을 담은 JWT 발급
             jti = token_urlsafe(24)
             issued_at = int(time())
-            expires_at = issued_at + settings.JWT_EXPRIE_MIN * 60
+            expires_at = issued_at + settings.JWT_EXPIRE_MIN * 60
             token = _jwt.encode(
                 {
                     "sub": member_no,
