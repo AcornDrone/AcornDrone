@@ -21,6 +21,7 @@ YOLO_DIR = BASE_DIR / "ai/results/yolo/yolo_total_1227/train/weights/yolo_best.p
 DATA_DIR = BASE_DIR / "ai/dataset/total_x5/total/test"
 # DATA_DIR = BASE_DIR / "ai/test_imgs"
 SAVE_DIR = BASE_DIR / "ai/results/web"
+IMAGE_DIR = BASE_DIR / "backend/images"
 model = None
 device = None
 
@@ -38,6 +39,7 @@ def release_model():
     model = None
     device = None
     
+    
 def run_pipeline(image_path, model, device):
     
     if model is None or device is None:
@@ -45,6 +47,7 @@ def run_pipeline(image_path, model, device):
     
     with Image.open(image_path) as img:
         original = img.convert("RGB")
+        original.thumbnail((640, 640))
         input_image = to_tensor(original).unsqueeze(0).to(device)
         
     
@@ -55,6 +58,7 @@ def run_pipeline(image_path, model, device):
             "restored": to_pil_image(output["restored"][0].clamp(0,1).cpu()),
             "weather": output["weather"],
             "boxes": output["boxes"]}
+        
         
 def show_image(result):
     # PIL(RGB) → cv2(BGR)
@@ -72,7 +76,20 @@ def show_image(result):
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
-def save_images(image_path, model, device):
+
+def save_images(orig_id, results):
+    detected = draw_boxes(results["restored"], results["boxes"])
+    images = {"orig": results["original"], "clean": results["restored"], "detected": detected}
+    
+    paths = {}
+    for folder, image in images.items():
+        (IMAGE_DIR / folder).mkdir(parents=True, exist_ok=True)
+        image.save(IMAGE_DIR/ folder / f"{orig_id}.jpg", quality=95)
+        paths[folder] = f"/images/{folder}/{orig_id}.jpg"
+    return paths
+
+
+def test_folder(image_path, model, device):
     image_paths = find_images(image_path)
     if not image_paths:
         raise FileNotFoundError(f"No images: {image_path}")
@@ -90,11 +107,12 @@ def save_images(image_path, model, device):
         output = model.predict(input_image)
         ms = (time.perf_counter() - start) * 1000
         print(round(ms, 1))
+        
         name = f"{path.stem}.jpg"
         restored = to_pil_image(output["restored"][0].cpu())
         restored.save(SAVE_DIR / "restored" / name, quality=95)
         draw_boxes(restored, output["boxes"]).save(SAVE_DIR / "detect" / name, quality=95)
-
+        
 
 if __name__ == "__main__":
     
@@ -111,7 +129,12 @@ if __name__ == "__main__":
     # # input_image, detected_image = run_pipeline(DATA_DIR, model, device)
     # result = run_pipeline(image_path, model, device)
     
-    save_images(DATA_DIR, model, device)
+    # test_folder(DATA_DIR, model, device)
     
     # drawn = draw_boxes(result["original"], result["boxes"])
     
+    image_path = DATA_DIR / "fog/images/image_s3r2_kiit_1006_fog.jpeg"
+    result = run_pipeline(image_path, model, device)
+    paths = save_images("orig000001", result)
+    print(result["weather"], len(result["boxes"]))
+    print(paths)
