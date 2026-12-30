@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - 공지사항</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/notices.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=shared-demo-data-1" defer></script>
+  <script src="js/sidebar.js?v=admin-2" defer></script>
+  <script src="js/content-store.js?v=content-admin-1" defer></script>
+  <script src="js/notices.js" defer></script>
+</head>
+<body>
+  <div class="notices-shell d-flex flex-column flex-md-row">
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="notices"></aside>
+    <div class="notices-main flex-grow-1 d-flex flex-column min-w-0">
+      <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+        <strong>공지사항</strong>
+        <span class="badge text-bg-primary bg-opacity-25 text-info border border-info-subtle">사용자</span>
+      </header>
+      <main class="notices-content p-3 p-md-4 flex-grow-1">
+        <section aria-labelledby="notices-title">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+              <h1 id="notices-title" class="h4 fw-bold mb-1">공지사항</h1>
+              <p class="text-secondary small mb-0">시스템 점검 및 주요 운영 안내를 확인합니다.</p>
+            </div>
+            <p id="notices-count" class="small text-secondary mb-0" role="status" aria-live="polite"></p>
+          </div>
+          <div class="notices-demo-notice small mb-3" role="note">시연용 공지 데이터 · 변경 내용은 이 브라우저에 저장됩니다. 실제 공용 데이터 관리는 백엔드 연결이 필요합니다.</div>
+          <p id="notices-status" class="notices-status-message small mb-3" role="status" aria-live="polite"></p>
+          <section id="notices-list-view" class="card notices-table-card" aria-label="공지사항 목록">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle notices-table mb-0">
+                <thead><tr><th scope="col">번호</th><th scope="col">제목</th><th scope="col">작성일</th></tr></thead>
+                <tbody id="notices-rows"></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="notice-detail-view" class="card notice-detail-panel p-3 p-md-4" aria-labelledby="notice-detail-title" hidden>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <h2 id="notice-detail-title" class="h5 fw-bold mb-0"></h2>
+              <span class="badge text-bg-info bg-opacity-25 text-info border border-info-subtle">공지</span>
+            </div>
+            <p class="small text-secondary mb-3">작성일 <strong id="notice-detail-date" class="text-light"></strong></p>
+            <div id="notice-detail-content" class="notice-detail-content"></div>
+            <div class="d-flex justify-content-end mt-4">
+              <button id="notice-back" type="button" class="btn btn-outline-secondary btn-sm">목록으로</button>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

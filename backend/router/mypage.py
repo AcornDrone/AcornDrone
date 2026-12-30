@@ -1,10 +1,21 @@
 # 마이페이지 컨트롤러
 
-from fastapi import APIRouter
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.templating import Jinja2Templates
 
 from router.deps import CurrentMember
 
 router = APIRouter(prefix="/api/mypage", tags=["mypage"])
+
+page_router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[2] / "frontend")
+
+
+@page_router.get("/mypage")
+def mypage_page(request: Request):
+    return templates.TemplateResponse(request=request, name="mypage.html")
 
 
 

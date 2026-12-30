@@ -1,0 +1,21 @@
+{
+  "drone_id": "24dfcd12d3184ee09c292e535691f1ed",
+  "drone_name": "독수리-01",
+  "status": 1,
+  "area": {
+    "area_id": 5,
+    "area_name": "철원",
+    "img_count": 1,
+    "items": [
+      {
+        "seq": 1,
+        "orig_id": "IMG-01",
+        "original_url": "/demo/images/IMG-01-original.jpg",
+        "restored_url": "/demo/images/IMG-01-restored.jpg",
+        "detected_url": null
+      }
+    ],
+    "next_after": null
+  },
+  "capture_time": "2026-12-22T09:00:00+09:00"
+}

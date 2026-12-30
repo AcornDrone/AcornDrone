@@ -12,8 +12,9 @@
   />
   <link rel="stylesheet" href="css/common.css" />
   <link rel="stylesheet" href="css/login.css" />
+  <script src="js/auth.js?v=auth-3"></script>
   <script src="js/common.js" defer></script>
-  <script src="js/login.js" defer></script>
+  <script src="js/login.js?v=auth-3" defer></script>
 </head>
 <body>
   <main class="d-flex min-vh-100 align-items-center justify-content-center p-3 p-sm-4">
@@ -35,13 +36,17 @@
           <input id="login-pw" class="form-control" name="password" type="password" placeholder="비밀번호 입력" autocomplete="current-password" maxlength="100" required />
         </div>
         <button type="submit" class="btn btn-primary auth-action w-100 py-2 fw-semibold">로그인</button>
+        <button type="button" id="preview-user-login-btn" class="btn btn-outline-secondary w-100 py-2 fw-semibold mt-2">일반 사용자 시연 입장</button>
+        <button type="button" id="preview-admin-login-btn" class="btn btn-outline-warning w-100 py-2 fw-semibold mt-2">관리자 시연 입장</button>
+        <button type="button" id="preview-super-admin-login-btn" class="btn btn-outline-danger w-100 py-2 fw-semibold mt-2">최고관리자 시연 입장</button>
         <p class="form-text mt-2 mb-0">승인된 계정으로 로그인할 수 있습니다.</p>
+        <p class="form-text mt-2 mb-0">시연 로그인은 이 브라우저에서만 동작하며 실제 인증·권한을 보장하지 않습니다.</p>
       </form>
 
       <form id="signup-form" method="post" hidden>
         <div class="mb-3">
           <label for="signup-serial" class="form-label small mb-1">군번</label>
-          <input id="signup-serial" class="form-control" name="member_no" type="text" placeholder="군번 입력" autocomplete="username" maxlength="11" pattern=".*\S.*" required />
+          <input id="signup-serial" class="form-control" name="member_no" type="text" placeholder="-를 붙여서 입력하시오." autocomplete="username" maxlength="11" pattern=".*\S.*" required />
         </div>
         <div class="mb-3">
           <label for="signup-pw" class="form-label small mb-1">비밀번호</label>
@@ -53,11 +58,11 @@
         </div>
         <div class="mb-3">
           <label for="signup-rank" class="form-label small mb-1">계급</label>
-          <input id="signup-rank" class="form-control" name="rank" type="text" placeholder="계급 입력" maxlength="10" pattern=".*\S.*" required />
+          <input id="signup-rank" class="form-control" name="rank" type="text" placeholder="예: 중사, 중사(진)" maxlength="10" pattern=".*\S.*" required />
         </div>
         <div class="mb-3">
           <label for="signup-birthdate" class="form-label small mb-1">생년월일</label>
-          <input id="signup-birthdate" class="form-control" name="birth_dt" type="text" inputmode="numeric" maxlength="10" pattern="\d{4}\.\d{2}\.\d{2}" placeholder="예: 1999.04.16" required />
+          <input id="signup-birthdate" class="form-control" name="birth_dt" type="text" inputmode="numeric" maxlength="10" pattern="\d{4}\.\d{2}\.\d{2}" placeholder="예: 1999.12.31" required />
         </div>
         <fieldset class="mb-3">
           <legend class="form-label small float-none mb-1">성별</legend>

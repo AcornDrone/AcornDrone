@@ -1,0 +1,64 @@
+.admin-form-card,
+.admin-table-card {
+  border-color: var(--bs-border-color);
+  background-color: var(--bs-tertiary-bg);
+}
+
+.admin-register-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.site-register-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.admin-assets-table {
+  min-width: 800px;
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-border-color: var(--bs-border-color);
+}
+
+.admin-assets-table th {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-drone-status-select {
+  min-width: 96px;
+}
+
+.admin-drone-location-control {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 230px;
+}
+
+.admin-drone-location-control select {
+  min-width: 140px;
+}
+
+@media (max-width: 900px) {
+  .admin-register-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-register-form button {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .admin-register-form,
+  .site-register-form {
+    grid-template-columns: 1fr;
+  }
+}

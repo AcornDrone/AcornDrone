@@ -2,6 +2,9 @@ const loginTab = document.getElementById("auth-tab-login");
 const signupTab = document.getElementById("auth-tab-signup");
 const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
+const previewUserLoginButton = document.getElementById("preview-user-login-btn");
+const previewAdminLoginButton = document.getElementById("preview-admin-login-btn");
+const previewSuperAdminLoginButton = document.getElementById("preview-super-admin-login-btn");
 const birthInput = document.getElementById("signup-birthdate");
 const statusMessage = document.getElementById("auth-status");
 
@@ -27,6 +30,33 @@ loginTab.addEventListener("click", () => showAuthView(true));
 
 // 회원가입 탭 클릭 시 회원가입 폼 표시
 signupTab.addEventListener("click", () => showAuthView(false));
+
+previewUserLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("user");
+    window.location.href = acornAuth.getHomePage("user");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
+});
+
+previewAdminLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("admin");
+    window.location.href = acornAuth.getHomePage("admin");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
+});
+
+previewSuperAdminLoginButton.addEventListener("click", () => {
+  try {
+    acornAuth.startDemoSession("super_admin");
+    window.location.href = acornAuth.getHomePage("super_admin");
+  } catch (error) {
+    showStatus(error.message, "error");
+  }
+});
 
 // 생년월일 입력을 YYYY.MM.DD 형식으로 변환
 birthInput.addEventListener("input", () => {
@@ -79,6 +109,9 @@ async function submitAuth(event) {
   submitButton.disabled = true;
   loginTab.disabled = true;
   signupTab.disabled = true;
+  previewUserLoginButton.disabled = true;
+  previewAdminLoginButton.disabled = true;
+  previewSuperAdminLoginButton.disabled = true;
   showStatus("처리 중입니다.");
 
   try {
@@ -93,11 +126,17 @@ async function submitAuth(event) {
         throw new Error("서버에서 로그인 토큰을 받지 못했습니다.");
       }
       form.elements.namedItem("password").value = "";
+      let role = "user";
       try {
-        sessionStorage.setItem("access_token", result.access_token);
+        const serverRole = result.role || result.user?.role || result.member?.role;
+        role = acornAuth.normalizeRole(serverRole);
+        acornAuth.startApiSession(result.access_token, role);
       } catch {
         throw new Error("브라우저에서 로그인 상태를 저장할 수 없습니다.");
       }
+      showStatus(result.message, "success");
+      window.location.href = acornAuth.getHomePage(role);
+      return;
     } else {
       signupForm.reset();
       showAuthView(true);
@@ -113,6 +152,9 @@ async function submitAuth(event) {
     submitButton.disabled = false;
     loginTab.disabled = false;
     signupTab.disabled = false;
+    previewUserLoginButton.disabled = false;
+    previewAdminLoginButton.disabled = false;
+    previewSuperAdminLoginButton.disabled = false;
   }
 }
 
