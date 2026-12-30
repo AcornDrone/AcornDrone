@@ -497,7 +497,7 @@ INSERT INTO log (drone_id, area_id, reg_dt) VALUES (HEXTORAW('a99de3ca7cbd488aab
 
 -- 게시판 6건 (작전 상황 보고 2 / 공지 2 / FAQ 2)
 INSERT INTO board (member_no, drone_id, board_type, title, content, reg_dt)
-VALUES ('17-70341298',
+VALUES ('17-73041298',
         (SELECT drone_id FROM drone WHERE drone_name = N'독수리-01'),
         'report',
         N'철원 지역 오전 정찰 결과 보고',
