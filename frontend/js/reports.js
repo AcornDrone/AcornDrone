@@ -51,6 +51,21 @@ function runAttachmentTransaction(mode, operation) {
   }));
 }
 
+// API-09: DB의 보고서 목록을 가져와 화면이 쓰는 이름으로 바꾼다
+async function loadReports() {
+  const result = await requestApi("/api/reports", "GET");
+  reports = result.board.map((report) => ({
+    id: report.board_id,
+    title: report.title,
+    drone: report.drone_id,
+    author: report.member_no,
+    date: report.reg_dt.slice(0, 10),
+    content: "",
+    attachments: [],
+  }));
+  renderReportList();
+}
+
 function isCurrentUserAuthor(report) {
   return report.author === CURRENT_REPORT_AUTHOR;
 }
@@ -176,13 +191,23 @@ async function showReportDetail(reportId) {
     return;
   }
 
+  // API-11: 목록에는 내용이 없으므로 글 하나를 따로 가져온다
+  let detail;
+  try {
+    detail = await requestApi(`/api/reports/${reportId}`, "GET");
+  } catch (error) {
+    showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
+    return;
+  }
+  showStatus("");
+
   revokeAttachmentUrls();
   selectedReportId = report.id;
-  document.getElementById("report-detail-title").textContent = report.title;
-  document.getElementById("report-detail-drone").textContent = getDroneDisplayName(report.drone);
-  document.getElementById("report-detail-author").textContent = report.author;
-  document.getElementById("report-detail-date").textContent = report.date;
-  document.getElementById("report-detail-content").textContent = report.content;
+  document.getElementById("report-detail-title").textContent = detail.title;
+  document.getElementById("report-detail-drone").textContent = detail.drone_name || "—";
+  document.getElementById("report-detail-author").textContent = detail.member_no;
+  document.getElementById("report-detail-date").textContent = detail.reg_dt.slice(0, 10);
+  document.getElementById("report-detail-content").textContent = detail.content;
 
   const canManage = isCurrentUserAuthor(report);
   document.getElementById("report-detail-edit").hidden = !canManage;
@@ -418,16 +443,13 @@ async function saveReport(event) {
   reportSubmitButton.disabled = true;
   showStatus("보고서를 저장하고 있습니다.");
   try {
-    const cleanupSucceeded = await persistReports(nextReports, reportId, formAttachments);
-    reports = nextReports;
-    editingReportId = null;
+    // API-10: 작성자는 보내지 않는다. 서버가 토큰에서 군번을 꺼낸다
+    await requestApi("/api/reports", "POST", {
+      body: { title, drone_id: drone, content },
+    });
+    await loadReports();
     showReportList();
-    showStatus(
-      cleanupSucceeded
-        ? "작전 상황 보고를 저장했습니다."
-        : "보고서는 저장했지만 이전 첨부파일을 정리하지 못했습니다.",
-      cleanupSucceeded ? "success" : "error"
-    );
+    showStatus("작전 상황 보고를 저장했습니다.", "success");
   } catch (error) {
     showStatus(`보고서를 저장하지 못했습니다: ${error.message}`, "error");
     console.error("작전 상황 보고 저장에 실패했습니다.", error);
@@ -499,16 +521,8 @@ formAttachmentsList.addEventListener("click", (event) => {
 reportFileInput.addEventListener("change", selectReportFiles);
 reportForm.addEventListener("submit", saveReport);
 
-try {
-  reports = loadReportRecords();
-  renderReportList();
-} catch (error) {
-  reports = [];
-  renderReportList();
-  document.getElementById("report-create").disabled = true;
-  document.querySelectorAll("[data-report-filter]").forEach((button) => {
-    button.disabled = true;
-  });
+// 화면을 열 때 DB의 보고서 목록을 가져온다
+loadReports().catch((error) => {
   showStatus(`보고서를 불러오지 못했습니다: ${error.message}`, "error");
   console.error("작전 상황 보고를 불러오지 못했습니다.", error);
-}
+});

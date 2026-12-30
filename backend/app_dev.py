@@ -47,6 +47,9 @@ app.include_router(drones.router)
 app.include_router(auth.page_router)
 app.include_router(dashboard.page_router)
 app.include_router(cctv.page_router)
+app.include_router(reports.page_router)
+app.include_router(notices.page_router)
+app.include_router(faqs.page_router)
 
 # html이 불러 쓰는 css, js 폴더
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
@@ -78,3 +81,5 @@ def health_db():
             cursor.execute("SELECT 1 FROM dual")
             cursor.fetchone()
         return {"db":"ok"}
+
+app.mount("/", StaticFiles(directory=FRONT_DIR), name="front")
