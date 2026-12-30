@@ -4,7 +4,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
+# from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
+from router import auth, dashboard, cctv
 # popup, db, ai
 from core.database import DBConnection
 
@@ -31,12 +32,10 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    try:
-        logger.info("AI 모델 로딩 시작")
-        ai_service.initialize_model()
-        logger.info("AI 모델 로딩 완료")
-    except FileNotFoundError as exc:
-        logger.warning("AI 모델 파일을 찾을 수 없어 모델 없이 서버를 시작합니다: %s", exc)
+    logger.info("AI 모델 로딩 시작")
+    ai_service.initialize_model()
+    
+    logger.info("AI 모델 로딩 완료")
     try:
         yield
     finally:

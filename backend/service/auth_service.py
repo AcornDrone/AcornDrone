@@ -97,13 +97,7 @@ def login(data: LoginRequest) -> LoginResponse | JSONResponse:
                         del _sessions[session_id]
                 _sessions[jti] = (member_no, expires_at)
 
-            grade = user["grade"].upper()
-            role = "super_admin" if grade == "SUPER_ADMIN" else "admin" if grade == "ADMIN" else "user"
-            return LoginResponse(
-                message="로그인에 성공했습니다.",
-                access_token=token,
-                role=role,
-            )
+            return LoginResponse(message="로그인에 성공했습니다.", access_token=token)
 
     except oracledb.Error:
         return error_response(503, "DB 처리에 실패했습니다.")

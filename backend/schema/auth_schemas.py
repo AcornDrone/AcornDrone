@@ -38,7 +38,6 @@ class LoginResponse(BaseModel):
     message: str
     access_token: str = Field(min_length=1, pattern=r"\S", description="access_token")
     token_type: Literal["bearer"] = "bearer"
-    role: Literal["user", "admin", "super_admin"]
 
 
 #=============================

@@ -1,18 +1,20 @@
 from core.database import DBConnection
-from dao.cctv_dao import CCTVDAO2, get_cctv_response
+from dao.cctv_dao import CCTVDAO
 from schema.cctv_schemas import *
-from fastapi import HTTPException
-import oracledb
 
 import oracledb
 from fastapi import HTTPException
 
 def get_cctvs() -> CCTVResponse:
-    drones = []
-    if drones is None:
-        return CCTVResponse(drones=[])
+    """CCTV 화면에 표시할 기체 목록 조회"""
+    try:
+        with DBConnection.get_connection() as conn:
+            rows = CCTVDAO.select_drones(conn)
+            drones = [_build_drone(conn, row) for row in rows]
+    except oracledb.Error:
+        raise HTTPException(status_code=503, detail="DB 처리에 실패했습니다.")
     
-    return CCTVResponse(drones=[])
+    return CCTVResponse(drones=drones)
 
 def _build_drone(conn, drone) -> DroneSummary:
     area = None

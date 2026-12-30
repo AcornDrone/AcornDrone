@@ -6,42 +6,7 @@
 """
 
 from . import one, query
-from .cctv_dao import CCTVDAO, drone_summary
 
-KST = timezone(timedelta(hours=9))
-
-if TYPE_CHECKING:
-    from schema.dashboard_schemas import DashboardResponse, GraphResponse, UsageResponse
-
-
-# CCTV와 동일하게 활성 작전지가 여러 개이면 번호가 가장 작은 곳을 선택한다.
-# 객체 코드에서 집계 결과로 외부 조인해 탐지되지 않은 분류도 유지한다.
-_GRAPH_SQL = """
-    WITH target AS (
-        SELECT d.drone_id, MIN(a.area_id) AS area_id
-          FROM drone d
-          LEFT JOIN area a ON a.drone_id=d.drone_id AND a.del_yn='N'
-         WHERE d.drone_id=:did AND d.del_yn='N'
-         GROUP BY d.drone_id
-    ), hourly AS (
-        SELECT t.obj_cls, TRUNC(t.det_dt,'HH24') AS bucket, COUNT(*) AS cnt
-          FROM target x
-          JOIN image i ON i.area_id=x.area_id
-          JOIN detection t ON t.orig_id=i.orig_id
-         WHERE t.det_dt >= :start_dt AND t.det_dt <= :end_dt
-         GROUP BY t.obj_cls, TRUNC(t.det_dt,'HH24')
-    )
-    SELECT x.drone_id, o.obj_cls, o.obj_name, h.bucket, h.cnt
-      FROM target x
-      LEFT JOIN object_code o ON 1=1
-      LEFT JOIN hourly h ON h.obj_cls=o.obj_cls
-     ORDER BY o.obj_cls, h.bucket
-"""
-
-
-def _check_id(drone_id: str) -> None:
-    if not isinstance(drone_id, str) or not drone_id.strip():
-        raise ValueError("drone_id가 필요합니다.")
 
 
 class DashboardDAO:
@@ -59,25 +24,24 @@ class DashboardDAO:
         return one(conn, sql)
     
     @staticmethod
-    def get_dashboard(conn, drone_id: str) -> dict | None:
-        """API-04. 최신 두 이미지, 다음 순번, 촬영 시각을 포함한 메인 화면."""
-        _check_id(drone_id)
-        screen = CCTVDAO().get_drone(conn, drone_id)
-        if screen is None:
-            return None
-        row = drone_summary(screen)
-        stamp = screen["capture_time"]
-        if isinstance(stamp, datetime) and stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=KST)
-        # CCTV/명세서의 area는 현재 DashboardResponse에서 areas로 선언돼 있다.
-        return {
-            "drone_id": row["drone_id"],
-            "drone_name": row["drone_name"],
-            "status": row["status"],
-            "areas": row["area"],
-            "capture_time": stamp,
-        }
-
+    def select_graph(conn, area_id):
+        """최근 이미지 10장의 이미지별, 객체별 탐지 건수 조회"""
+        sql = """
+            SELECT i.orig_id, i.cap_dt, t.obj_cls, COUNT(t.det_id) AS cnt
+            FROM (
+                SELECT orig_id, cap_dt
+                FROM image
+                WHERE area_id = :area_id
+                ORDER BY cap_dt DESC, orig_id DESC
+                FETCH FIRST 10 ROWS ONLY
+            ) i
+            LEFT JOIN detection t
+            ON t.orig_id = i.orig_id
+            GROUP BY i.orig_id, i.cap_dt, t.obj_cls
+            ORDER BY i.cap_dt, i.orig_id, t.obj_cls
+        """
+        return query(conn, sql, {"area_id": area_id})
+    
     @staticmethod
     def select_objects(conn):
         """그래프에 표시할 객체 번호와 이름 조회"""

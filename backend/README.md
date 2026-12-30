@@ -4,8 +4,6 @@
 
 ### FastApi 기술스택
 
-- 실행 python -m server
-
 분류	기술	역할
 Language	Python 3.12	프로그래밍 언어
 Environment	Conda	가상환경 관리
