@@ -6,7 +6,7 @@
 
 .admin-register-form {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 0.75rem;
 }
@@ -30,6 +30,10 @@
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.admin-drone-status-select {
+  min-width: 96px;
 }
 
 .admin-drone-location-control {

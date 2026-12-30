@@ -1,4 +1,4 @@
-const MEMBER_STORAGE_KEY = "acorn-drone-admin-members";
+const MEMBER_STORAGE_KEY = "acorn-drone-admin-members-v2";
 const MEMBER_ROLE_LABELS = Object.freeze({
   user: "일반 사용자",
   admin: "관리자",
@@ -13,7 +13,7 @@ const SAMPLE_MEMBERS = [
     birthDate: "1998-04-12",
     gender: "남성",
     unitName: "제1부대",
-    registeredDrones: ["DRONE-01", "DRONE-03"],
+    registeredDrones: ["24dfcd12d3184ee09c292e535691f1ed", "99d90bbdedb74db984d578ab97f9db65"],
     appliedAt: "2026-12-24",
     status: "pending",
     role: "user",
@@ -28,7 +28,7 @@ const SAMPLE_MEMBERS = [
     birthDate: "1997-09-03",
     gender: "여성",
     unitName: "제2부대",
-    registeredDrones: ["DRONE-02"],
+    registeredDrones: ["e0520805b93145f08e882684d9542fe1"],
     appliedAt: "2026-12-20",
     status: "approved",
     role: "user",
@@ -43,7 +43,7 @@ const SAMPLE_MEMBERS = [
     birthDate: "1994-01-27",
     gender: "남성",
     unitName: "본부 관제실",
-    registeredDrones: ["DRONE-04", "DRONE-05"],
+    registeredDrones: ["9b7bdb29acdd40a3accb78ca244eb285", "e39b5c1b92374e839523eee656daa241"],
     appliedAt: "2026-12-10",
     status: "locked",
     role: "user",
@@ -234,6 +234,26 @@ function calculateAge(birthDate) {
   return `${age}세`;
 }
 
+function isSuperAdmin() {
+  return window.acornAuth?.getRole() === "super_admin";
+}
+
+function getAssignableRoles() {
+  return isSuperAdmin() ? ["user", "admin", "super_admin"] : ["user", "admin"];
+}
+
+function populateRoleSelect() {
+  const select = document.getElementById("member-role-select");
+  const options = getAssignableRoles().map((role) => {
+    const option = document.createElement("option");
+    option.value = role;
+    option.textContent = MEMBER_ROLE_LABELS[role];
+    return option;
+  });
+  select.replaceChildren(...options);
+  return select;
+}
+
 function openMemberDetail(memberId) {
   const member = members.find((item) => item.id === memberId);
   if (!member) {
@@ -270,8 +290,12 @@ function openMemberDetail(memberId) {
     ? `잠금 사유: ${member.lockReason}${member.lockNote ? ` · ${member.lockNote}` : ""}`
     : "";
 
-  document.getElementById("member-role-editor").hidden = member.status !== "approved";
-  document.getElementById("member-role-select").value = member.role;
+  const canEditRole = member.status === "approved" && (isSuperAdmin() || member.role !== "super_admin");
+  document.getElementById("member-role-editor").hidden = !canEditRole;
+  if (canEditRole) {
+    const roleSelect = populateRoleSelect();
+    roleSelect.value = member.role;
+  }
   document.getElementById("member-detail-approve").hidden = member.status !== "pending";
   document.getElementById("member-detail-lock").hidden = member.status !== "approved";
   document.getElementById("member-detail-unlock").hidden = member.status !== "locked";
@@ -309,6 +333,10 @@ function updateMemberRole(memberId, role) {
   }
   if (!Object.prototype.hasOwnProperty.call(MEMBER_ROLE_LABELS, role)) {
     showAdminStatus("변경할 권한을 확인해 주세요.", "error");
+    return false;
+  }
+  if (!isSuperAdmin() && (member.role === "super_admin" || role === "super_admin")) {
+    showAdminStatus("최고관리자 권한 부여 및 변경은 최고관리자만 가능합니다.", "error");
     return false;
   }
   if (member.role === role) {

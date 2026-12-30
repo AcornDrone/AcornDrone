@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/mypage.css" />
   <link rel="stylesheet" href="css/sidebar.css" />
   <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=shared-demo-data-1" defer></script>
   <script src="js/sidebar.js?v=admin-2" defer></script>
   <script src="js/mypage.js" defer></script>
 </head>
@@ -41,12 +42,12 @@
                 <input id="profile-name" class="form-control" name="name" type="text" maxlength="20" pattern=".*\S.*" autocomplete="name" required />
               </div>
               <div class="mb-3">
-                <label for="profile-email" class="form-label small">아이디 (이메일)</label>
-                <input id="profile-email" class="form-control" type="email" value="user@drone.local" disabled />
+                <label for="profile-member-no" class="form-label small">군번</label>
+                <input id="profile-member-no" class="form-control" name="member_no" type="text" maxlength="11" value="00-00000000" disabled />
               </div>
               <div class="mb-3">
-                <label for="profile-role" class="form-label small">소속 / 권한</label>
-                <input id="profile-role" class="form-control" type="text" value="사용자 (일반 관제)" disabled />
+                <label for="profile-grade" class="form-label small">등급 (소속 / 권한)</label>
+                <input id="profile-grade" class="form-control" name="grade" type="text" value="user (일반 사용자)" disabled />
               </div>
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <p id="profile-status" class="profile-status-message small mb-0" role="status" aria-live="polite"></p>

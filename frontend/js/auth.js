@@ -3,9 +3,13 @@
   const AUTH_MODE_KEY = "acorn-drone-auth-mode";
   const ADMIN_ONLY_PAGES = new Set([
     "admin.html",
+    "admin",
     "admin-assets.html",
+    "admin-assets",
     "admin-content.html",
+    "admin-content",
     "admin-reports.html",
+    "admin-reports",
   ]);
   const AUTH_ROLES = new Set(["user", "admin", "super_admin"]);
 
@@ -36,7 +40,7 @@
   }
 
   function startDemoSession(role) {
-    if (role !== "user" && role !== "admin") {
+    if (role !== "user" && role !== "admin" && role !== "super_admin") {
       throw new TypeError("시연 로그인 권한을 확인해 주세요.");
     }
     sessionStorage.removeItem("access_token");
@@ -69,13 +73,13 @@
     startDemoSession,
   });
 
-  const pageName = window.location.pathname.split("/").filter(Boolean).pop() || "index.html";
-  if (pageName.toLocaleLowerCase() !== "login.html") {
+  const rawPageName = (window.location.pathname.split("/").filter(Boolean).pop() || "index.html").toLocaleLowerCase();
+  if (rawPageName !== "login.html" && rawPageName !== "login") {
     document.documentElement.style.visibility = "hidden";
     const role = readAuthRole();
     if (!role) {
       window.location.replace("login.html");
-    } else if (ADMIN_ONLY_PAGES.has(pageName.toLocaleLowerCase()) && !isAdminRole(role)) {
+    } else if (ADMIN_ONLY_PAGES.has(rawPageName) && !isAdminRole(role)) {
       window.location.replace("dashboard.html");
     } else {
       document.documentElement.style.visibility = "";

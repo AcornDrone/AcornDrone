@@ -15,9 +15,9 @@
   <link rel="stylesheet" href="css/admin-assets.css" />
   <link rel="stylesheet" href="css/sidebar.css" />
   <script src="js/auth.js?v=auth-2"></script>
-  <script src="js/common.js?v=admin-assets-2" defer></script>
+  <script src="js/common.js?v=admin-assets-3" defer></script>
   <script src="js/sidebar.js?v=admin-2" defer></script>
-  <script src="js/admin-assets.js?v=admin-assets-2" defer></script>
+  <script src="js/admin-assets.js?v=admin-assets-3" defer></script>
 </head>
 <body>
   <div class="admin-shell d-flex flex-column flex-md-row">
@@ -53,12 +53,12 @@
                 <input id="drone-name-input" class="form-control form-control-sm" maxlength="40" required />
               </div>
               <div>
-                <label for="drone-serial-input" class="form-label small">일련번호</label>
-                <input id="drone-serial-input" class="form-control form-control-sm" maxlength="60" required />
-              </div>
-              <div>
-                <label for="drone-performance-input" class="form-label small">성능</label>
-                <input id="drone-performance-input" class="form-control form-control-sm" maxlength="100" required />
+                <label for="drone-status-input" class="form-label small">상태</label>
+                <select id="drone-status-input" class="form-select form-select-sm" required>
+                  <option value="0">미사용</option>
+                  <option value="1" selected>사용중</option>
+                  <option value="2">복귀중</option>
+                </select>
               </div>
               <div>
                 <label for="drone-location-input" class="form-label small">기본 작전지</label>
@@ -79,8 +79,7 @@
                   <tr>
                     <th scope="col">드론 ID</th>
                     <th scope="col">이름</th>
-                    <th scope="col">일련번호</th>
-                    <th scope="col">성능</th>
+                    <th scope="col">상태</th>
                     <th scope="col">작전지</th>
                     <th scope="col">관리</th>
                   </tr>

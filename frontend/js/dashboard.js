@@ -15,7 +15,15 @@ const SAMPLE_CHART_DATA = {
   personCounts: [3, 6, 5, 9, 7, 10],
   vehicleCounts: [1, 2, 4, 3, 4, 5],
 };
-const DRONE_STATUS_LABELS = ["미사용", "사용 중", "복귀 중"];
+const OBJECT_LABELS = Object.freeze({
+  Artillery: "자주포",
+  Missile: "미사일",
+  Radar: "레이더",
+  Rocket_Launcher: "방사포",
+  Soldier: "사람",
+  Tank: "전차",
+  Vehicle: "일반 차량",
+});
 
 function updateClock() {
   const now = new Date();
@@ -43,7 +51,8 @@ function renderCharts(data) {
 
   const total = Math.max(0, Number(data.totalDrones) || 0);
   const active = Math.max(0, Number(data.activeDrones) || 0);
-  const idle = Math.max(0, Number(data.idleDrones) ?? total - active);
+  const parsedIdle = Number(data.idleDrones);
+  const idle = Number.isFinite(parsedIdle) ? Math.max(0, parsedIdle) : Math.max(0, total - active);
   const circumference = 2 * Math.PI * 50;
   const activeLen = total > 0 ? (Math.min(active, total) / total) * circumference : 0;
 
@@ -133,7 +142,7 @@ function populateDroneSelector(drones, selectedId) {
   droneSelectEl.replaceChildren(...drones.map((drone) => {
     const option = document.createElement("option");
     option.value = drone.id;
-    option.textContent = `${drone.name} · ${drone.id}`;
+    option.textContent = drone.name || drone.id;
     return option;
   }));
   droneSelectEl.disabled = drones.length === 0;
@@ -150,7 +159,10 @@ async function fetchOptionalApi(path) {
 }
 
 function getDemoUsage(drones) {
-  const active = drones.filter((drone) => drone.status === "online").length;
+  const active = drones.filter((drone) => {
+    const code = normalizeDroneStatus(drone.status);
+    return code === 1 || code === 2;
+  }).length;
   return { totalDrones: drones.length, activeDrones: active, idleDrones: drones.length - active };
 }
 
@@ -198,13 +210,12 @@ async function loadDashboardData(droneId = getSelectedMainDroneId(demoDrones)) {
   if (loadId !== dashboardLoadId) return;
 
   try {
-    const area = data.area || data.areas;
+    const area = data.area || data.areas || null;
     if (
       !data ||
       typeof data !== "object" ||
       Array.isArray(data) ||
-      typeof data.drone_id !== "string" ||
-      typeof area?.area_name !== "string"
+      typeof data.drone_id !== "string"
     ) {
       throw new Error("대시보드 응답의 필수 필드가 올바르지 않습니다.");
     }
@@ -213,20 +224,31 @@ async function loadDashboardData(droneId = getSelectedMainDroneId(demoDrones)) {
     const droneStatus = Number.isInteger(statusCode)
       ? DRONE_STATUS_LABELS[statusCode]
       : undefined;
-    locEl.textContent = getDroneLocation(data.drone_id, area.area_name);
+    const areaName = typeof area?.area_name === "string" && area.area_name.trim()
+      ? area.area_name
+      : "작전지 없음";
+    locEl.textContent = isDemoData
+      ? getDroneLocation(data.drone_id, areaName)
+      : areaName;
     dronePillEl.textContent = `● ${data.drone_name || drone.name} · ${droneStatus || "상태 미확인"}`;
     captureTimeEl.textContent = formatCaptureTime(data.capture_time);
 
-    const frames = Array.isArray(area.items) ? area.items : area.itmes;
+    const frames = Array.isArray(area?.items) ? area.items : [];
     originalImageEl.hidden = true;
     restoredImageEl.hidden = true;
-    if (Array.isArray(frames) && frames[0] && typeof frames[0] === "object") {
+    if (frames[0] && typeof frames[0] === "object") {
       setFeedImage(originalImageEl, frames[0].original_url, "원본");
       setFeedImage(restoredImageEl, frames[0].restored_url, "클린");
     }
 
-    const personCounts = graph?.series?.find((series) => series.label === "사람")?.counts;
-    const vehicleCounts = graph?.series?.find((series) => series.label === "일반 차량")?.counts;
+    const findSeriesCounts = (targetCode, fallbackLabel) =>
+      graph?.series?.find((series) =>
+        series.label === targetCode ||
+        OBJECT_LABELS[series.label] === fallbackLabel ||
+        series.label === fallbackLabel
+      )?.counts;
+    const personCounts = findSeriesCounts("Soldier", "사람");
+    const vehicleCounts = findSeriesCounts("Vehicle", "일반 차량");
     const graphData = {
       personCounts: personCounts || SAMPLE_CHART_DATA.personCounts,
       vehicleCounts: vehicleCounts || SAMPLE_CHART_DATA.vehicleCounts,
@@ -244,12 +266,13 @@ async function loadDashboardData(droneId = getSelectedMainDroneId(demoDrones)) {
     } else {
       renderGraphLabels(["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"]);
     }
-    renderApiChart(graphData);
     renderCharts({
       ...graphData,
       ...(usage
         ? {
-            totalDrones: (usage.active || 0) + (usage.idle || 0),
+            totalDrones: Number.isFinite(Number(usage.total))
+              ? Number(usage.total)
+              : (usage.active || 0) + (usage.idle || 0),
             activeDrones: usage.active || 0,
             idleDrones: usage.idle || 0,
           }
@@ -270,9 +293,26 @@ async function loadDashboardData(droneId = getSelectedMainDroneId(demoDrones)) {
   }
 }
 
-demoDrones = getDroneRegistry();
-const selectedDroneId = getSelectedMainDroneId(demoDrones);
-populateDroneSelector(demoDrones, selectedDroneId);
+async function initializeDashboard() {
+  demoDrones = getDroneRegistry();
+
+  if (sessionStorage.getItem("access_token")) {
+    const cctvData = await fetchOptionalApi("/api/cctv");
+    if (Array.isArray(cctvData?.drones) && cctvData.drones.length > 0) {
+      demoDrones = cctvData.drones.map((drone) => ({
+        id: drone.drone_id,
+        name: drone.drone_name || drone.drone_id,
+        defaultLocation: drone.area?.area_name || "작전지 없음",
+        status: normalizeDroneStatus(drone.status) ?? 0,
+      }));
+    }
+  }
+
+  const selectedDroneId = getSelectedMainDroneId(demoDrones);
+  populateDroneSelector(demoDrones, selectedDroneId);
+  await loadDashboardData(selectedDroneId);
+}
+
 droneSelectEl.addEventListener("change", () => {
   try {
     saveSelectedMainDroneId(droneSelectEl.value, demoDrones);
@@ -284,7 +324,7 @@ droneSelectEl.addEventListener("change", () => {
 
 updateClock();
 setInterval(updateClock, 1000);
-loadDashboardData(selectedDroneId);
+initializeDashboard();
 
 updateFeedLayout();
 if (typeof ResizeObserver === "function") {

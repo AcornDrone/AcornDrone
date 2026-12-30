@@ -44,7 +44,7 @@ function createEmptyRow(message, columnCount) {
 function renderDroneTable() {
   document.getElementById("drone-list-count").textContent = `${drones.length}대`;
   if (drones.length === 0) {
-    droneRows.replaceChildren(createEmptyRow("등록된 드론이 없습니다.", 6));
+    droneRows.replaceChildren(createEmptyRow("등록된 드론이 없습니다.", 5));
     return;
   }
 
@@ -56,10 +56,20 @@ function renderDroneTable() {
     idCell.textContent = drone.id;
     const nameCell = document.createElement("td");
     nameCell.textContent = drone.name;
-    const serialCell = document.createElement("td");
-    serialCell.textContent = drone.serialNumber;
-    const performanceCell = document.createElement("td");
-    performanceCell.textContent = drone.performance;
+
+    const statusCell = document.createElement("td");
+    const statusSelect = document.createElement("select");
+    statusSelect.className = "form-select form-select-sm admin-drone-status-select";
+    statusSelect.dataset.droneStatusSelect = drone.id;
+    statusSelect.setAttribute("aria-label", `${drone.name} 상태`);
+    DRONE_STATUS_OPTIONS.forEach(({ code, label }) => {
+      const option = document.createElement("option");
+      option.value = String(code);
+      option.textContent = label;
+      option.selected = code === drone.status;
+      statusSelect.append(option);
+    });
+    statusCell.append(statusSelect);
 
     const locationCell = document.createElement("td");
     const controls = document.createElement("div");
@@ -95,7 +105,7 @@ function renderDroneTable() {
     deleteButton.dataset.deleteDrone = drone.id;
     deleteButton.textContent = "삭제";
     actionCell.append(deleteButton);
-    row.append(idCell, nameCell, serialCell, performanceCell, locationCell, actionCell);
+    row.append(idCell, nameCell, statusCell, locationCell, actionCell);
     return row;
   });
   droneRows.replaceChildren(...rows);
@@ -132,25 +142,19 @@ function renderSiteTable() {
 }
 
 function createNextDroneId() {
-  const lastNumber = drones.reduce((highest, drone) => {
-    const number = Number(drone.id.match(/\d+$/)?.[0]);
-    return Number.isFinite(number) ? Math.max(highest, number) : highest;
-  }, 0);
-  return `DRONE-${String(lastNumber + 1).padStart(2, "0")}`;
+  if (typeof crypto?.randomUUID === "function") {
+    return crypto.randomUUID().replaceAll("-", "");
+  }
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 }
 
 function handleRegisterDrone(event) {
   event.preventDefault();
   const name = document.getElementById("drone-name-input").value.trim();
-  const serialNumber = document.getElementById("drone-serial-input").value.trim();
-  const performance = document.getElementById("drone-performance-input").value.trim();
+  const status = Number(document.getElementById("drone-status-input").value);
   const defaultLocation = droneLocationInput.value;
-  if (!name || !serialNumber || !performance || !defaultLocation) {
-    showAssetsStatus("드론 이름, 일련번호, 성능, 작전지를 모두 입력해 주세요.", "error");
-    return;
-  }
-  if (drones.some((drone) => drone.serialNumber.toLocaleLowerCase() === serialNumber.toLocaleLowerCase())) {
-    showAssetsStatus("이미 등록된 일련번호입니다.", "error");
+  if (!name || ![0, 1, 2].includes(status) || !defaultLocation) {
+    showAssetsStatus("드론 이름, 상태, 기본 작전지를 모두 입력해 주세요.", "error");
     return;
   }
 
@@ -159,20 +163,43 @@ function handleRegisterDrone(event) {
     {
       id: createNextDroneId(),
       name,
-      serialNumber,
-      performance,
       defaultLocation,
-      status: "online",
+      status,
     },
   ];
   try {
     saveDroneRegistry(nextDrones);
     loadAssetData();
     droneRegisterForm.reset();
+    document.getElementById("drone-status-input").value = "1";
     showAssetsStatus(`${name} (${nextDrones[nextDrones.length - 1].id}) 드론을 등록했습니다.`, "success");
   } catch (error) {
     showAssetsStatus(`드론을 등록하지 못했습니다: ${error.message}`, "error");
     console.error("드론 등록에 실패했습니다.", error);
+  }
+}
+
+function handleDroneTableChange(event) {
+  const statusSelect = event.target.closest("select[data-drone-status-select]");
+  if (!statusSelect) return;
+  const droneId = statusSelect.dataset.droneStatusSelect;
+  const nextStatus = Number(statusSelect.value);
+  const drone = drones.find((item) => item.id === droneId);
+  if (!drone || ![0, 1, 2].includes(nextStatus)) {
+    showAssetsStatus("선택한 드론 또는 상태 정보를 찾을 수 없습니다.", "error");
+    return;
+  }
+
+  const nextDrones = drones.map((item) => item.id === droneId
+    ? { ...item, status: nextStatus }
+    : item);
+  try {
+    saveDroneRegistry(nextDrones);
+    loadAssetData();
+    showAssetsStatus(`${drone.name}의 상태를 ${getDroneStatusLabel(nextStatus)}(으)로 변경했습니다.`, "success");
+  } catch (error) {
+    showAssetsStatus(`드론 상태를 변경하지 못했습니다: ${error.message}`, "error");
+    console.error("드론 상태 변경에 실패했습니다.", error);
   }
 }
 
@@ -259,6 +286,7 @@ function handleSiteTableClick(event) {
 droneRegisterForm.addEventListener("submit", handleRegisterDrone);
 siteRegisterForm.addEventListener("submit", handleRegisterSite);
 droneRows.addEventListener("click", handleDroneTableClick);
+droneRows.addEventListener("change", handleDroneTableChange);
 siteRows.addEventListener("click", handleSiteTableClick);
 
 try {

@@ -37,6 +37,7 @@ opentelemetry-sdk==1.46.1
 opentelemetry-semantic-conventions==0.67b1
 oracledb==26.2.0
 packaging==26.3
+Pillow==12.3.0
 protobuf==7.37.0
 pycparser==3.12
 pydantic==2.14.4
