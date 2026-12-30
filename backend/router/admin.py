@@ -1,14 +1,40 @@
 # 관리자 컨트롤러
 
-from fastapi import APIRouter, Depends
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.templating import Jinja2Templates
 import logging
 
-from router.deps import require_login
+from router.deps import require_admin
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"],
-                   dependencies=[Depends(require_login)])
+                   dependencies=[Depends(require_admin)])
+
+page_router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[2] / "frontend")
+
+
+@page_router.get("/admin")
+def admin_page(request: Request):
+    return templates.TemplateResponse(request=request, name="admin.html")
+
+
+@page_router.get("/admin-assets")
+def admin_assets_page(request: Request):
+    return templates.TemplateResponse(request=request, name="admin-assets.html")
+
+
+@page_router.get("/admin-content")
+def admin_content_page(request: Request):
+    return templates.TemplateResponse(request=request, name="admin-content.html")
+
+
+@page_router.get("/admin-reports")
+def admin_reports_page(request: Request):
+    return templates.TemplateResponse(request=request, name="admin-reports.html")
 
 ## admin을 따로 모아두는게 맞는지 아니면 admin_router를 만들어서 각 탭에 배치하는게 맞는지
 

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - 관리자 공지·FAQ 관리</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/admin-content.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=shared-demo-data-1" defer></script>
+  <script src="js/content-store.js?v=faq-date-1" defer></script>
+  <script src="js/sidebar.js?v=admin-2" defer></script>
+  <script src="js/admin-content.js?v=faq-date-1" defer></script>
+</head>
+<body>
+  <div class="admin-shell d-flex flex-column flex-md-row">
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="admin-content"></aside>
+    <div class="admin-main flex-grow-1 d-flex flex-column min-w-0">
+      <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+        <strong>공지·FAQ 관리</strong>
+        <span class="badge text-bg-warning bg-opacity-25 text-warning border border-warning-subtle">관리자 · 시연용</span>
+      </header>
+
+      <main class="admin-content p-3 p-md-4 flex-grow-1">
+        <section aria-labelledby="admin-content-title">
+          <div class="mb-3">
+            <h1 id="admin-content-title" class="h4 fw-bold mb-1">공지·FAQ 관리</h1>
+            <p class="text-secondary small mb-0">사용자 화면에 표시되는 공지사항과 자주 묻는 질문을 관리합니다.</p>
+          </div>
+          <div class="admin-demo-notice small mb-3" role="note">
+            시연용 샘플 데이터 · 변경 내용은 이 브라우저에 저장됩니다. 실제 서비스의 공용 데이터 관리는 백엔드 연결이 필요합니다.
+          </div>
+          <nav class="admin-module-nav mb-3" aria-label="관리자 기능">
+            <a class="btn btn-outline-secondary btn-sm" href="admin.html">회원 관리</a>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-assets.html">드론·작전지 관리</a>
+            <span class="btn btn-primary btn-sm" aria-current="page">공지·FAQ 관리</span>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-reports.html">보고서 관리</a>
+          </nav>
+          <p id="content-admin-status" class="admin-status-message small mb-3" role="status" aria-live="polite"></p>
+
+          <section class="card admin-form-card p-3 p-md-4 mb-3" aria-labelledby="notice-form-title">
+            <h2 id="notice-form-title" class="h6 fw-semibold mb-3">공지사항 등록</h2>
+            <form id="notice-form" class="content-edit-form">
+              <div>
+                <label for="notice-title-input" class="form-label small">제목</label>
+                <input id="notice-title-input" class="form-control form-control-sm" maxlength="100" required />
+              </div>
+              <div>
+                <label for="notice-date-input" class="form-label small">작성일</label>
+                <input id="notice-date-input" class="form-control form-control-sm" type="date" required />
+              </div>
+              <div class="content-form-wide">
+                <label for="notice-body-input" class="form-label small">내용</label>
+                <textarea id="notice-body-input" class="form-control form-control-sm" rows="4" maxlength="5000" required></textarea>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary btn-sm">공지 등록</button>
+                <button id="notice-cancel-edit" type="button" class="btn btn-outline-secondary btn-sm" hidden>수정 취소</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card admin-table-card mb-4" aria-labelledby="notice-list-title">
+            <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <h2 id="notice-list-title" class="h6 fw-semibold mb-0">공지사항 목록</h2>
+              <span id="notice-list-count" class="small text-secondary"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle content-admin-table mb-0">
+                <thead><tr><th scope="col">제목</th><th scope="col">작성일</th><th scope="col">관리</th></tr></thead>
+                <tbody id="admin-notice-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card admin-form-card p-3 p-md-4 mb-3" aria-labelledby="faq-form-title">
+            <h2 id="faq-form-title" class="h6 fw-semibold mb-3">FAQ 등록</h2>
+            <form id="faq-form" class="content-edit-form">
+              <div>
+                <label for="faq-question-input" class="form-label small">질문</label>
+                <input id="faq-question-input" class="form-control form-control-sm" maxlength="200" required />
+              </div>
+              <div>
+                <label for="faq-date-input" class="form-label small">등록일</label>
+                <input id="faq-date-input" class="form-control form-control-sm" type="date" required />
+              </div>
+              <div class="content-form-wide">
+                <label for="faq-answer-input" class="form-label small">답변</label>
+                <textarea id="faq-answer-input" class="form-control form-control-sm" rows="4" maxlength="5000" required></textarea>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary btn-sm">FAQ 등록</button>
+                <button id="faq-cancel-edit" type="button" class="btn btn-outline-secondary btn-sm" hidden>수정 취소</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card admin-table-card" aria-labelledby="faq-list-title">
+            <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <h2 id="faq-list-title" class="h6 fw-semibold mb-0">FAQ 목록</h2>
+              <span id="faq-list-count" class="small text-secondary"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle content-admin-table mb-0">
+                <thead><tr><th scope="col">질문</th><th scope="col">등록일</th><th scope="col">관리</th></tr></thead>
+                <tbody id="admin-faq-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
