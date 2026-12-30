@@ -48,7 +48,7 @@ INSERT INTO member (member_no, password, grade, approve_account, account_lock, l
 VALUES ('10-20002', 'e1c10806027637577653a25120e4a8437be5207c2e250181823a4fc323eaee39', 'admin', 'Y', 'N', 0, N'박진우', N'영웅대대', N'소령', 'M', DATE '1987-11-05');
 -- 3. 김범수 / test03
 INSERT INTO member (member_no, password, grade, approve_account, account_lock, login_fail_cnt, name, unit_name, rank, gender, birth_dt)
-VALUES ('17-70341298', '583a28281f4bfdd44741598f4936203ae0bdce11af0dba28045de6347205f8bf', 'admin', 'Y', 'N', 0, N'김범수', N'영웅대대', N'병장', 'M', DATE '1996-03-03');
+VALUES ('17-73041298', '583a28281f4bfdd44741598f4936203ae0bdce11af0dba28045de6347205f8bf', 'admin', 'Y', 'N', 0, N'김범수', N'영웅대대', N'병장', 'M', DATE '1996-03-03');
 -- 4. 정현우 / test04
 INSERT INTO member (member_no, password, grade, approve_account, account_lock, login_fail_cnt, name, unit_name, rank, gender, birth_dt)
 VALUES ('25-71000001', 'f720b3af7f840c8befb62fd1c8b6a2c6ff1dec71afd16ab4643efa06cf8c1708', 'user', 'Y', 'N', 0, N'정현우', N'영웅대대', N'병장', 'M', DATE '2004-05-30');
