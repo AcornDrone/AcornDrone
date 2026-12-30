@@ -51,7 +51,7 @@ app.include_router(cctv.page_router)
 app.include_router(reports.page_router)
 app.include_router(notices.page_router)
 app.include_router(faqs.page_router)
-app.include_router(faqs.admin_router)
+app.include_router(admin.page_router)
 
 # html이 불러 쓰는 css, js 폴더
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
