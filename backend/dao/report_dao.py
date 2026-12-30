@@ -1,28 +1,40 @@
 """세 게시판의 공통 SQL. 공개 메서드는 게시판 종류를 고정한다."""
 
+import oracledb
+
 from . import execute, one, page_query
 
 
 class ReportDAO:
-    # board 테이블에서 보고, 공지, FAQ를 구분하는 값
+    # board 테이블에서 보고, 공지, FAQ를 구분하는 값 (DB CHECK: report, notice, faq)
     BOARD_TYPE = "report"
 
     @staticmethod
     def create_report(conn, member_no, title, drone_id, content):
-        """보고서 등록. 넣은 행 수를 돌려준다"""
+        """보고서 등록. 새로 만들어진 board_id를 돌려준다 (실패하면 None)"""
         sql = """
             INSERT INTO board (member_no, board_type, title, drone_id, content)
             VALUES (:member_no, :board_type, :title, HEXTORAW(:drone_id), :content)
+            RETURNING board_id INTO :new_id
         """
-        return execute(
-            conn,
-            sql,
-            member_no=member_no,
-            board_type=ReportDAO.BOARD_TYPE,
-            title=title,
-            drone_id=drone_id,
-            content=content,
-        )
+        with conn.cursor() as cur:
+            new_id = cur.var(oracledb.DB_TYPE_NUMBER)
+            cur.execute(
+                sql,
+                member_no=member_no,
+                board_type=ReportDAO.BOARD_TYPE,
+                title=title,
+                drone_id=drone_id,
+                content=content,
+                new_id=new_id,
+            )
+            if cur.rowcount != 1:
+                return None
+            value = new_id.getvalue()
+            # RETURNING INTO는 리스트로 돌려준다
+            if isinstance(value, list):
+                value = value[0] if value else None
+            return int(value) if value is not None else None
 
     @staticmethod
     def get_reports(conn, page, page_size):

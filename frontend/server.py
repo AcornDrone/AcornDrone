@@ -86,37 +86,69 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             )
             return
 
+        if request_path.startswith(('/api/reports', '/api/notices', '/api/faqs')):
+            self._proxy_request(
+                'GET',
+                target_path,
+                b'{"detail":"FastAPI board server is unavailable."}',
+            )
+            return
+
         if _is_blocked_static_path(request_path):
             self.send_error(404)
             return
 
         return super().do_GET()
 
-    def do_POST(self):
-        """Proxy authentication requests to the FastAPI backend."""
-        parsed = urlsplit(self.path)
-        request_path = parsed.path
-        target_path = f'{parsed.path}?{parsed.query}' if parsed.query else parsed.path
-        if not request_path.startswith('/api/auth/'):
-            self.send_error(404)
-            return
-
+    def _read_body(self):
         raw_length = self.headers.get('Content-Length', '0')
         try:
             content_length = int(raw_length)
         except ValueError:
             self.send_error(400, 'Invalid Content-Length')
-            return
+            return None
         if content_length < 0 or content_length > MAX_BODY_BYTES:
             self.send_error(413, 'Request body too large')
-            return
+            return None
+        return self.rfile.read(content_length)
 
-        body = self.rfile.read(content_length)
+    def _proxy_with_body(self, method: str, allowed_prefixes: tuple[str, ...]):
+        parsed = urlsplit(self.path)
+        request_path = parsed.path
+        target_path = f'{parsed.path}?{parsed.query}' if parsed.query else parsed.path
+        if not request_path.startswith(allowed_prefixes):
+            self.send_error(404)
+            return
+        body = self._read_body()
+        if body is None:
+            return
         self._proxy_request(
-            'POST',
+            method,
             target_path,
             '{"success":false,"message":"백엔드 서버에 연결할 수 없습니다."}'.encode('utf-8'),
             body=body,
+        )
+
+    def do_POST(self):
+        """Proxy POST requests to the FastAPI backend."""
+        self._proxy_with_body('POST', ('/api/auth/', '/api/reports'))
+
+    def do_PATCH(self):
+        """Proxy PATCH requests to the FastAPI backend."""
+        self._proxy_with_body('PATCH', ('/api/reports/', '/api/drones/'))
+
+    def do_DELETE(self):
+        """Proxy DELETE requests to the FastAPI backend."""
+        parsed = urlsplit(self.path)
+        request_path = parsed.path
+        target_path = f'{parsed.path}?{parsed.query}' if parsed.query else parsed.path
+        if not request_path.startswith('/api/reports/'):
+            self.send_error(404)
+            return
+        self._proxy_request(
+            'DELETE',
+            target_path,
+            '{"success":false,"message":"백엔드 서버에 연결할 수 없습니다."}'.encode('utf-8'),
         )
 
 
