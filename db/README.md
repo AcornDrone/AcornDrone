@@ -26,3 +26,5 @@ FK 때문에 번호 순서대로 실행해야 합니다. (INSERT도 부모 값�
 | 09 | 09_area.sql | area_code, drone |
 | 10 | 10_image.sql | area |
 | 11 | 11_detection.sql | image, object_code, weather_code |
+| 12 | 12_log.sql | drone, area |
+| 13 | 13_board_data.sql | member, board, drone (게시판 기본 데이터) |

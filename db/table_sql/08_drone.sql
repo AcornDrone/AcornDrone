@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 08. drone (드론)
 -- 실행 계정: detection
--- 먼저 있어야 하는 부모 테이블: drone_status_code
+-- 먼저 있어야 하는 부모 테이블: drone_status_code,  board(FK 연결용)
 -- =====================================================================
 
 CREATE TABLE drone (
@@ -20,6 +20,10 @@ COMMENT ON COLUMN drone.status     IS '드론 상태 FK 0(미사용), 1(사용�
 COMMENT ON COLUMN drone.drone_name IS '드론명';
 COMMENT ON COLUMN drone.del_yn     IS '삭제 여부 Y/N';
 COMMENT ON COLUMN drone.reg_dt     IS '등록일시';
+
+-- board.drone_id FK (board가 drone보다 먼저 만들어져서 여기서 연결)
+ALTER TABLE board ADD CONSTRAINT fk_board_drone
+    FOREIGN KEY (drone_id) REFERENCES drone (drone_id) ON DELETE SET NULL;
 
 -- 기본 데이터
 -- 드론 10대 (drone_id는 고정 UUID)

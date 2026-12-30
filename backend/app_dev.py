@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 # from router import auth, dashboard, reports, notices, faqs, mypage, admin, super_admin
-from router import auth, dashboard, cctv, drones
+from router import auth, dashboard, cctv, drones, reports, notices, faqs
 # popup, db, ai
 from core.database import DBConnection
 
@@ -52,9 +52,9 @@ app.include_router(cctv.page_router)
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
 app.mount("/js", StaticFiles(directory=FRONT_DIR / "js"), name="js")
 
-# app.include_router(reports.router)
-# app.include_router(notices.router)
-# app.include_router(faqs.router)
+app.include_router(reports.router)
+app.include_router(notices.router)
+app.include_router(faqs.router)
 # app.include_router(mypage.router)
 # app.include_router(admin.router)
 # app.include_router(super_admin.router)
