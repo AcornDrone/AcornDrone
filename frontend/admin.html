@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - 관리자 회원 관리</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=admin-assets-1" defer></script>
+  <script src="js/sidebar.js?v=admin-2" defer></script>
+  <script src="js/admin.js?v=admin-role-limit-1" defer></script>
+</head>
+<body>
+  <div class="admin-shell d-flex flex-column flex-md-row">
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="admin"></aside>
+    <div class="admin-main flex-grow-1 d-flex flex-column min-w-0">
+      <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+        <strong>관리자 회원 관리</strong>
+        <span class="badge text-bg-warning bg-opacity-25 text-warning border border-warning-subtle">관리자 · 시연용</span>
+      </header>
+
+      <main class="admin-content p-3 p-md-4 flex-grow-1">
+        <section aria-labelledby="admin-title">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+              <h1 id="admin-title" class="h4 fw-bold mb-1">회원 관리</h1>
+              <p class="text-secondary small mb-0">가입 신청을 검토하고 회원 상태를 관리합니다.</p>
+            </div>
+          </div>
+
+          <div class="admin-demo-notice small mb-3" role="note">
+            시연용 샘플 데이터 · 변경 내용은 이 브라우저에만 저장됩니다. 실제 관리자 권한 확인 및 회원 데이터 연동은 백엔드가 필요합니다.
+          </div>
+
+          <nav class="admin-module-nav mb-3" aria-label="관리자 기능">
+            <span class="btn btn-primary btn-sm" aria-current="page">회원 관리</span>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-assets.html">드론·작전지 관리</a>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-content.html">공지·FAQ 관리</a>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-reports.html">보고서 관리</a>
+          </nav>
+
+          <div class="row g-3 mb-3" aria-label="회원 현황">
+            <div class="col-12 col-sm-4">
+              <section class="card admin-stat-card p-3">
+                <span class="small text-secondary">승인 대기</span>
+                <strong id="pending-count" class="h4 mb-0">0명</strong>
+              </section>
+            </div>
+            <div class="col-12 col-sm-4">
+              <section class="card admin-stat-card p-3">
+                <span class="small text-secondary">승인 완료</span>
+                <strong id="approved-count" class="h4 mb-0">0명</strong>
+              </section>
+            </div>
+            <div class="col-12 col-sm-4">
+              <section class="card admin-stat-card p-3">
+                <span class="small text-secondary">잠금</span>
+                <strong id="locked-count" class="h4 mb-0">0명</strong>
+              </section>
+            </div>
+          </div>
+
+          <p id="admin-status" class="admin-status-message small mb-3" role="status" aria-live="polite"></p>
+
+          <section class="card admin-members-card" aria-label="회원 목록">
+            <div class="admin-list-toolbar p-3">
+              <label class="small text-secondary" for="member-status-filter">상태</label>
+              <select id="member-status-filter" class="form-select form-select-sm">
+                <option value="all">전체</option>
+                <option value="pending">승인 대기</option>
+                <option value="approved">승인</option>
+                <option value="locked">잠금</option>
+              </select>
+              <label class="visually-hidden" for="member-search">회원 검색</label>
+              <input id="member-search" class="form-control form-control-sm" type="search" placeholder="군번, 이름, 소속 검색" />
+              <span id="member-result-count" class="small text-secondary ms-auto"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle admin-members-table mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">군번</th>
+                    <th scope="col">이름</th>
+                    <th scope="col">계급 / 소속</th>
+                    <th scope="col">신청일</th>
+                    <th scope="col">상태</th>
+                    <th scope="col">권한</th>
+                    <th scope="col">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="member-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="member-detail-dialog" class="admin-dialog" aria-labelledby="member-detail-title">
+    <div class="admin-dialog-header">
+      <h2 id="member-detail-title" class="h5 mb-0">회원 상세 정보</h2>
+      <button id="member-detail-close" type="button" class="btn-close btn-close-white" aria-label="닫기"></button>
+    </div>
+    <dl id="member-detail-fields" class="member-detail-grid"></dl>
+    <p id="member-lock-description" class="small text-warning mb-3" hidden></p>
+    <section id="member-role-editor" class="member-role-editor mb-3" aria-label="회원 권한 변경" hidden>
+      <label for="member-role-select" class="form-label small">회원 권한</label>
+      <div class="d-flex flex-wrap gap-2">
+        <select id="member-role-select" class="form-select form-select-sm">
+          <option value="user">일반 사용자</option>
+          <option value="admin">관리자</option>
+          <option value="super_admin">최고관리자</option>
+        </select>
+        <button id="member-role-save" type="button" class="btn btn-outline-warning btn-sm">권한 변경</button>
+      </div>
+      <p class="small text-secondary mt-2 mb-0">승인된 회원만 변경할 수 있습니다. 실제 권한 적용과 최고관리자 검증은 백엔드가 필요합니다.</p>
+    </section>
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      <button id="member-detail-approve" type="button" class="btn btn-primary btn-sm" hidden>가입 승인</button>
+      <button id="member-detail-lock" type="button" class="btn btn-outline-danger btn-sm" hidden>회원 잠금</button>
+      <button id="member-detail-unlock" type="button" class="btn btn-outline-success btn-sm" hidden>잠금 해제</button>
+    </div>
+  </dialog>
+
+  <dialog id="member-lock-dialog" class="admin-dialog" aria-labelledby="member-lock-title">
+    <form id="member-lock-form">
+      <div class="admin-dialog-header">
+        <h2 id="member-lock-title" class="h5 mb-0">회원 잠금</h2>
+        <button id="member-lock-close" type="button" class="btn-close btn-close-white" aria-label="닫기"></button>
+      </div>
+      <p id="member-lock-target" class="small text-secondary"></p>
+      <div class="mb-3">
+        <label for="member-lock-reason" class="form-label small">잠금 사유</label>
+        <select id="member-lock-reason" class="form-select" required>
+          <option value="관리자 조치">관리자 조치</option>
+          <option value="사망 정보 확인">사망 정보 확인</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label for="member-lock-note" class="form-label small">메모</label>
+        <textarea id="member-lock-note" class="form-control" rows="3" maxlength="300" placeholder="잠금 처리 관련 메모"></textarea>
+      </div>
+      <p id="member-lock-error" class="small text-danger" role="alert"></p>
+      <div class="d-flex justify-content-end gap-2">
+        <button id="member-lock-cancel" type="button" class="btn btn-outline-secondary btn-sm">취소</button>
+        <button type="submit" class="btn btn-danger btn-sm">잠금 처리</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

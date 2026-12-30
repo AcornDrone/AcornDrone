@@ -1,12 +1,12 @@
 {
-  "drone_id": "DRONE-01",
-  "drone_name": "드론 01",
+  "drone_id": "24dfcd12d3184ee09c292e535691f1ed",
+  "drone_name": "독수리-01",
   "status": 1,
   "area": {
-    "area_id": 1,
-    "area_name": "교육장 A",
+    "area_id": 5,
+    "area_name": "철원",
     "img_count": 1,
-    "itmes": [
+    "items": [
       {
         "seq": 1,
         "orig_id": "IMG-01",

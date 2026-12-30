@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>드론 관제 시스템 - 보고서 관리</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/admin-reports.css" />
+  <link rel="stylesheet" href="css/reports.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <script src="js/auth.js?v=auth-2"></script>
+  <script src="js/common.js?v=admin-assets-1" defer></script>
+  <script src="js/report-store.js?v=report-drone-name-1" defer></script>
+  <script src="js/sidebar.js?v=admin-2" defer></script>
+  <script src="js/admin-reports.js?v=report-drone-name-1" defer></script>
+</head>
+<body>
+  <div class="admin-shell d-flex flex-column flex-md-row">
+    <aside id="sidebar-container" class="app-sidebar" data-active-page="admin-reports"></aside>
+    <div class="admin-main flex-grow-1 d-flex flex-column min-w-0">
+      <header class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+        <strong>보고서 관리</strong>
+        <span class="badge text-bg-warning bg-opacity-25 text-warning border border-warning-subtle">관리자 · 시연용</span>
+      </header>
+
+      <main class="admin-content p-3 p-md-4 flex-grow-1">
+        <section aria-labelledby="admin-reports-title">
+          <div class="mb-3">
+            <h1 id="admin-reports-title" class="h4 fw-bold mb-1">작전 상황 보고 관리</h1>
+            <p class="text-secondary small mb-0">전체 보고서와 첨부 자료를 확인하고 필요한 경우 삭제합니다.</p>
+          </div>
+          <div class="admin-demo-notice small mb-3" role="note">
+            시연용 샘플 데이터 · 보고서와 첨부파일은 이 브라우저에 저장됩니다. 실제 관리자 권한과 공용 데이터 관리는 백엔드 연결이 필요합니다.
+          </div>
+          <nav class="admin-module-nav mb-3" aria-label="관리자 기능">
+            <a class="btn btn-outline-secondary btn-sm" href="admin.html">회원 관리</a>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-assets.html">드론·작전지 관리</a>
+            <a class="btn btn-outline-secondary btn-sm" href="admin-content.html">공지·FAQ 관리</a>
+            <span class="btn btn-primary btn-sm" aria-current="page">보고서 관리</span>
+          </nav>
+          <p id="admin-reports-status" class="admin-status-message small mb-3" role="status" aria-live="polite"></p>
+
+          <section id="admin-reports-list-view" class="card admin-table-card" aria-label="전체 보고서 목록">
+            <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <h2 class="h6 fw-semibold mb-0">전체 보고서</h2>
+              <span id="admin-reports-count" class="small text-secondary"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle reports-table admin-reports-table mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">번호</th>
+                    <th scope="col">제목</th>
+                    <th scope="col">대상 드론</th>
+                    <th scope="col">작성자</th>
+                    <th scope="col">작성일</th>
+                    <th scope="col">첨부</th>
+                    <th scope="col">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-reports-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="admin-report-detail" class="card report-panel p-3 p-md-4" aria-labelledby="admin-report-detail-title" hidden>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <div>
+                <h2 id="admin-report-detail-title" class="h5 fw-bold mb-2"></h2>
+                <span id="admin-report-detail-drone" class="badge text-bg-primary bg-opacity-25 text-info border border-info-subtle"></span>
+              </div>
+              <button id="admin-report-delete" type="button" class="btn btn-outline-danger btn-sm">보고서 삭제</button>
+            </div>
+            <p class="small text-secondary mb-3">
+              작성자 <strong id="admin-report-detail-author" class="text-light"></strong>
+              <span class="mx-1">·</span>
+              작성일 <strong id="admin-report-detail-date" class="text-light"></strong>
+            </p>
+            <div id="admin-report-detail-content" class="report-detail-content"></div>
+            <section class="report-attachments mt-4" aria-labelledby="admin-report-attachments-title">
+              <h3 id="admin-report-attachments-title" class="h6 fw-semibold">첨부파일</h3>
+              <ul id="admin-report-attachments" class="report-attachment-list"></ul>
+            </section>
+            <div class="d-flex justify-content-end mt-4">
+              <button id="admin-report-back" type="button" class="btn btn-outline-secondary btn-sm">목록으로</button>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

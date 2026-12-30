@@ -12,6 +12,29 @@
   min-width: 0;
 }
 
+.cctv-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.cctv-heading-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.cctv-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .cctv-demo-notice {
   padding: 10px 12px;
   color: var(--bs-info-text-emphasis);
@@ -29,7 +52,7 @@
 
 .camera-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--camera-columns, 2), minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -75,6 +98,23 @@
   margin: 0;
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
+}
+
+.camera-drone-assignment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.cctv-camera-drone-select {
+  width: auto;
+  min-width: 150px;
+  max-width: 220px;
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
 }
 
 .camera-preview-button {
@@ -269,8 +309,8 @@
 }
 
 .fullscreen-camera-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(220px, 1fr));
+  grid-template-columns: repeat(var(--fullscreen-columns, 2), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--fullscreen-rows, 2), minmax(220px, 1fr));
 }
 
 .fullscreen-camera-grid .camera-card,
@@ -324,6 +364,15 @@
   .cctv-shell {
     gap: 0.75rem;
     padding: 0.75rem;
+  }
+
+  .cctv-heading-tools {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .cctv-heading-actions {
+    justify-content: flex-start;
   }
 
   .camera-grid {

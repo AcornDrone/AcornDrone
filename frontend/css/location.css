@@ -1,0 +1,65 @@
+.location-shell {
+  min-height: 100vh;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.location-main,
+.location-content {
+  min-width: 0;
+}
+
+.location-demo-notice {
+  padding: 0.75rem 1rem;
+  color: #bfdbfe;
+  background-color: rgba(30, 64, 115, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  border-radius: var(--bs-border-radius);
+}
+
+.location-status-message {
+  min-height: 1.25rem;
+}
+
+.location-status-message.text-success {
+  color: #4ade80 !important;
+}
+
+.location-status-message.text-danger {
+  color: #f87171 !important;
+}
+
+.location-table-card {
+  overflow: hidden;
+  border-color: var(--bs-border-color);
+  background-color: var(--bs-tertiary-bg);
+}
+
+.location-table {
+  min-width: 680px;
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-border-color: var(--bs-border-color);
+}
+
+.location-table th {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.location-action {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.location-action select {
+  min-width: 140px;
+}
+
+@media (max-width: 767.98px) {
+  .location-shell {
+    padding: 0.75rem;
+  }
+}
