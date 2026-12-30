@@ -105,7 +105,7 @@ def delete_report(report_id, member_no: str) -> DeleteReportResponse:
                 raise HTTPException(status_code=404, detail="보고서가 존재하지 않습니다.")
             
             if report["member_no"] != member_no:
-                raise HTTPException(status_code=403, detail="본인이 작성한 보고서만 수정할 수 있습니다.")
+                raise HTTPException(status_code=403, detail="본인이 작성한 보고서만 삭제할 수 있습니다.")
                                
             
             deleted = ReportDAO.delete_report(conn, report_id)

@@ -150,13 +150,13 @@ def load_model(checkpoint_path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-
+    
     model = build_model(name=checkpoint["model_name"], base=checkpoint["base"], num_classes=checkpoint["num_classes"])
-
+    
     model.load_state_dict(checkpoint["model"])
     model.to(device)
     model.eval()
-
+    
     return model, device
 
 # Use in backend/service/ai_service.py

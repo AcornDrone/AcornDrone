@@ -1,8 +1,26 @@
+
+import cv2
+import time
+import numpy as np
+
+from PIL import Image
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-MODEL_DIR = BASE_DIR / "ai" / "unet_best.pth"
+import torch
+from torchvision.transforms.functional import to_pil_image, to_tensor
 
+from ai.models.pipeline import load_pipeline
+from ai.test.test_pipeline import draw_boxes, find_images
+
+
+
+BASE_DIR = Path(__file__).resolve().parents[2] # C:\AI_CAMP_20260921\my_github\drone\jihoon\AcornDrone
+
+UNET_DIR = BASE_DIR / "ai/results/unet/deep_total_alpha05_1227/train/weights/unet_best.pth"
+YOLO_DIR = BASE_DIR / "ai/results/yolo/yolo_total_1227/train/weights/yolo_best.pth"
+DATA_DIR = BASE_DIR / "ai/dataset/total_x5/total/test"
+# DATA_DIR = BASE_DIR / "ai/test_imgs"
+SAVE_DIR = BASE_DIR / "ai/results/web"
 model = None
 device = None
 
