@@ -68,7 +68,7 @@ class DashboardDAO:
             ON a.drone_id = d.drone_id AND a.del_yn = 'N'
             LEFT JOIN area_code c
             ON c.area_id = a.area_id
-            WHERE d.drone_id = :drone_id AND d.del_yn = 'N'
+            WHERE d.drone_id = HEXTORAW(:drone_id) AND d.del_yn = 'N'
             ORDER BY a.area_id
         """
         return one(conn, sql, drone_id=drone_id)
