@@ -57,6 +57,8 @@ app.include_router(admin.page_router)
 app.mount("/css", StaticFiles(directory=FRONT_DIR / "css"), name="css")
 app.mount("/js", StaticFiles(directory=FRONT_DIR / "js"), name="js")
 
+app.mount("/images", StaticFiles(directory=BASE_DIR / "backend/images", check_dir=False), name="images")
+
 app.include_router(reports.router)
 app.include_router(notices.router)
 app.include_router(faqs.router)

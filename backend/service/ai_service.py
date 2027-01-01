@@ -12,6 +12,9 @@ from torchvision.transforms.functional import to_pil_image, to_tensor
 from ai.models.pipeline import load_pipeline
 from ai.test.test_pipeline import draw_boxes, find_images
 
+from dao.ai_dao import AiDAO
+from core.database import DBConnection
+import oracledb
 
 
 BASE_DIR = Path(__file__).resolve().parents[2] # C:\AI_CAMP_20260921\my_github\drone\jihoon\AcornDrone
@@ -25,6 +28,7 @@ IMAGE_DIR = BASE_DIR / "backend/images"
 model = None
 device = None
 
+# AI-01
 def initialize_model():
     global model, device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -39,7 +43,7 @@ def release_model():
     model = None
     device = None
     
-    
+# AI-02
 def run_pipeline(image_path, model, device):
     
     if model is None or device is None:
@@ -76,7 +80,7 @@ def show_image(result):
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
-
+# AI-03
 def save_images(orig_id, results):
     detected = draw_boxes(results["restored"], results["boxes"])
     images = {"orig": results["original"], "clean": results["restored"], "detected": detected}
@@ -113,6 +117,27 @@ def test_folder(image_path, model, device):
         restored.save(SAVE_DIR / "restored" / name, quality=95)
         draw_boxes(restored, output["boxes"]).save(SAVE_DIR / "detect" / name, quality=95)
         
+# AI-07
+def run_model(orig_id, image_path, model, device, area_id):
+    
+    results = run_pipeline(image_path, model, device)
+    paths = save_images(orig_id, results)
+    #날씨 이름을 번호로 바꾸기
+    weather_label = {"clean": 0, "dark": 1, "dust": 2, "fog": 3, "rain": 4}
+    weather_id = weather_label[results["weather"]]
+    try:
+        with DBConnection.get_connection() as conn:
+            AiDAO.delete_image(conn, orig_id)
+            AiDAO.insert_image(conn, orig_id, area_id, paths["orig"], paths["clean"], paths["detected"])
+            for box in results["boxes"]:
+                AiDAO.insert_detection(conn, orig_id, weather_id, box)
+
+        
+            conn.commit()
+    except oracledb.Error as exc:
+        raise RuntimeError(f"DB 처리에 실패했습니다: {exc}") from exc
+
+
 
 if __name__ == "__main__":
     
@@ -134,7 +159,13 @@ if __name__ == "__main__":
     # drawn = draw_boxes(result["original"], result["boxes"])
     
     image_path = DATA_DIR / "fog/images/image_s3r2_kiit_1006_fog.jpeg"
-    result = run_pipeline(image_path, model, device)
-    paths = save_images("orig000001", result)
-    print(result["weather"], len(result["boxes"]))
-    print(paths)
+    # result = run_pipeline(image_path, model, device)
+    # paths = save_images("orig000001", result)
+    
+    # print(result["weather"], len(result["boxes"]))
+    # print(paths)
+    
+    run_model("orig000001", image_path, model, device, area_id=5)
+
+   
+    print("저장 완료")
